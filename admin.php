@@ -22,10 +22,10 @@ include('conexion.php');
     <nav class="navbar-admin">
         <h2>MiniAppKet Admin</h2>
 
-        <a href="#">Inicio</a>
-        <a href="#">Solicitudes</a>
-        <a href="#">Minimarkets registrados</a>
-        <a href="#">Usuarios</a>
+        <a href="admin.php">Inicio</a>
+        <a href="solicitudes_minimarket.php">Solicitudes</a>
+        <a href="minimarkets_admin.php">Minimarkets registrados</a>
+        <a href="usuarios_admin.php">Usuarios</a>
         <a href="cerrar_sesion.php" class="logout-admin">Cerrar sesión</a>
     </nav>
 
@@ -50,7 +50,7 @@ include('conexion.php');
             <div class="usuarios-admin">
                 <h2>Usuarios</h2>
                 <h3>Ve qué tipos de usuarios están registrados en la plataforma</h3>
-                <a href="#">Ver usuarios</a>
+                <a href="usuarios_admin.php">Ver usuarios</a>
             </div>
         </div>
     </main>

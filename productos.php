@@ -1,4 +1,5 @@
 <?php
+session_start();
 include("conexion.php");
 
 $id_minimarket = filter_input(INPUT_GET, "id", FILTER_VALIDATE_INT);
@@ -76,7 +77,23 @@ if ($id_minimarket !== false && $id_minimarket !== null && $id_minimarket > 0) {
         </form>
 
         <div class="boton-login">
-            <a href="login.php">Iniciar sesión</a>
+            <?php if (isset($_SESSION["id_usuario"])): ?>
+                <span class="bienvenida-usuario">
+                    Bienvenido, <?php echo htmlspecialchars($_SESSION["nombre"]); ?>
+                </span>
+                <div class="menu-perfil">
+                    <button type="button" class="boton-perfil" aria-label="Menú de perfil">
+                        <span>👤</span>
+                        <span class="flecha-perfil">▼</span>
+                    </button>
+
+                    <div class="opciones-perfil">
+                        <a href="cerrar_sesion.php">Cerrar sesión</a>
+                    </div>
+                </div>
+            <?php else: ?>
+                <a href="login.php">Iniciar sesión</a>
+            <?php endif; ?>
         </div>
     </nav>
 </section>

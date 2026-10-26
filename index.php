@@ -1,4 +1,5 @@
 <?php
+session_start();
 include('conexion.php');
 ?>
 
@@ -30,10 +31,28 @@ include('conexion.php');
                 🔍
             
         </div>
+
         <div class="boton-login">
-                <a href="login.php">Iniciar sesión</a>
-                </button>
-            </div>
+            <?php if (isset($_SESSION["id_usuario"])): ?>
+                <span class="bienvenida-usuario">
+                    Bienvenido, <?php echo htmlspecialchars($_SESSION["nombre"]); ?>
+                </span>
+                <div class="menu-perfil">
+                    <button type="button" class="boton-perfil" aria-label="Menú de perfil">
+                        <span>👤</span>
+                        <span class="flecha-perfil">▼</span>
+                    </button>
+
+                    <div class="opciones-perfil">
+                        <a href="cerrar_sesion.php">Cerrar sesión</a>
+                    </div>
+                </div>
+            <?php else: ?>
+                <div class="iniciar-sesion">
+                    <a href="login.php">Iniciar sesión</a>
+                </div>
+            <?php endif; ?>
+        </div>
     </nav>
 </section>
 

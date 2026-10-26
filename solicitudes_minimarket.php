@@ -58,9 +58,9 @@ if (!$resultado) {
     <nav class="navbar-admin">
         <h2>MiniAppKet Admin</h2>
 
-        <a href="#">Inicio</a>
-        <a href="#">Solicitudes</a>
-        <a href="#">Minimarkets registrados</a>
+        <a href="admin.php">Inicio</a>
+        <a href="solicitudes_minimarket.php">Solicitudes</a>
+        <a href="minimarkets_admin.php">Minimarkets registrados</a>
         <a href="#">Usuarios</a>
         <a href="#" class="logout-admin">Cerrar sesión</a>
     </nav>

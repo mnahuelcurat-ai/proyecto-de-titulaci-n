@@ -10,8 +10,6 @@ body {
     color: #263746;
 }
 
-/* ===== ENCABEZADO ===== */
-
 .encabezado {
     display: flex;
     align-items: center;
@@ -39,8 +37,6 @@ body {
     color: #155a8a;
 }
 
-/* ===== CONTENEDOR PRINCIPAL ===== */
-
 .contenedor {
     width: 90%;
     max-width: 1250px;
@@ -50,8 +46,6 @@ body {
     gap: 30px;
     align-items: start;
 }
-
-/* ===== FORMULARIO ===== */
 
 .formulario-producto {
     background-color: #ffffff;
@@ -134,8 +128,6 @@ body {
     transform: translateY(0);
 }
 
-/* ===== MENSAJES ===== */
-
 .mensaje {
     padding: 12px;
     margin-bottom: 18px;
@@ -145,8 +137,6 @@ body {
     border-radius: 7px;
     font-size: 14px;
 }
-
-/* ===== LISTA DE PRODUCTOS ===== */
 
 .lista-productos {
     min-width: 0;
@@ -199,8 +189,6 @@ body {
     margin-top: 8px;
     overflow-wrap: anywhere;
 }
-
-/* ===== DISEÑO RESPONSIVE ===== */
 
 @media (max-width: 950px) {
     .contenedor {
