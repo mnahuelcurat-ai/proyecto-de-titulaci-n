@@ -10,7 +10,7 @@ if (
     exit;
 }
 
-include("conexion.php");
+require_once __DIR__ . "/../conexion.php";
 
 $id_minimarket = filter_input(INPUT_GET, "id", FILTER_VALIDATE_INT);
 
@@ -121,7 +121,7 @@ $zonas = $conexion->query(
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Editar minimarket | MiniAppKet</title>
-    <link rel="stylesheet" href="css/admin.css">
+    <link rel="stylesheet" href="../css/admin.css">
 </head>
 <body>
 

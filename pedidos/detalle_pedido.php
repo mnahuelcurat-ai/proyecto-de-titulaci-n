@@ -1,0 +1,6 @@
+<?php
+require_once __DIR__.'/seguridad.php';
+$id=filter_input(INPUT_GET,'id',FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+$r=$id?filas_pedido('SELECT p.*,c.estado_pago,c.direccion_entrega,u.nombre AS cliente FROM pedidos p JOIN compras c ON c.id_compra=p.id_compra JOIN usuarios u ON u.id_usuario=c.id_usuario WHERE p.id_pedido=? AND p.id_minimarket=?','ii',$id,$id_minimarket):[];
+if(!$r){http_response_code(404);exit('Pedido no encontrado.');}$p=$r[0];encabezado_pedido('Pedido #'.$id);
+?><p>Cliente: <?=e($p['cliente'])?></p><p>Estado: <?=e($estados[$p['estado']])?> · Pago: <?=e($p['estado_pago'])?></p><p>Modalidad: <?=e($p['modalidad_entrega']??'No registrada')?> · Envío: <?=monto_pedido($p['costo_delivery'])?></p><?php if($p['modalidad_entrega']==='delivery'): ?><p>Dirección: <?=e($p['direccion_entrega'])?></p><?php endif; ?><article><h2>Productos</h2><?php foreach(filas_pedido('SELECT * FROM pedido_detalle WHERE id_pedido=? ORDER BY id_detalle','i',$id) as $d):?><p><?=e($d['nombre_producto'])?> × <?=(int)$d['cantidad']?> · <?=monto_pedido($d['precio_unitario'])?> c/u — <?=monto_pedido($d['subtotal'])?></p><?php endforeach;?><strong>Total: <?=monto_pedido($p['subtotal']+$p['costo_delivery'])?></strong></article><?php accion_pedido($p);?></main></body></html>

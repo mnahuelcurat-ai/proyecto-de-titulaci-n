@@ -6,11 +6,11 @@ if (
     !isset($_SESSION["rol"]) ||
     $_SESSION["rol"] !== "admin"
 ) {
-    header("Location: login.php");
+    header("Location: ../login.php");
     exit;
 }
 
-include('conexion.php');
+require_once __DIR__ . "/../conexion.php";
 
 $sql_contadores = "SELECT estado, COUNT(*) AS total FROM solicitudes_minimarket
                    GROUP BY estado";
@@ -50,7 +50,7 @@ if (!$resultado) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Solicitudes | MiniAppKet Admin</title>
-    <link rel="stylesheet" href="css/admin.css">
+    <link rel="stylesheet" href="../css/admin.css">
 </head>
 
 <body>
@@ -61,8 +61,8 @@ if (!$resultado) {
         <a href="admin.php">Inicio</a>
         <a href="solicitudes_minimarket.php">Solicitudes</a>
         <a href="minimarkets_admin.php">Minimarkets registrados</a>
-        <a href="#">Usuarios</a>
-        <a href="#" class="logout-admin">Cerrar sesión</a>
+        <a href="usuarios_admin.php">Usuarios</a>
+        <a href="../cerrar_sesion.php" class="logout-admin">Cerrar sesión</a>
     </nav>
 
 <main>

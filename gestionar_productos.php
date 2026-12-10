@@ -10,6 +10,10 @@ if (
     exit;
 }
 
+if (empty($_SESSION["csrf_token"])) {
+    $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
+}
+
 include("conexion.php");
 
 $id_minimarket = $_SESSION["id_minimarket"];
@@ -113,8 +117,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 }
 
-$sql_productos = "SELECT id_producto, nombre, precio, stock,
-                         categoria, imagen
+$sql_productos = "SELECT id_producto, nombre, descripcion,
+                         precio, stock, categoria, imagen, actividad
                   FROM productos
                   WHERE id_minimarket = ?
                   ORDER BY id_producto DESC";
@@ -217,6 +221,47 @@ $productos = $stmt_productos->get_result();
                             Categoría:
                             <?php echo htmlspecialchars($producto["categoria"] ?? "Sin categoría"); ?>
                         </p>
+
+                        <p>
+                            Estado:
+                            <?php if ((int)$producto["actividad"] === 1): ?>
+                                <strong>Activo</strong>
+                            <?php else: ?>
+                                <strong>Desactivado</strong>
+                            <?php endif; ?>
+                        </p>
+
+                        <a href="editar_producto.php?id=<?php echo (int)$producto["id_producto"]; ?>">
+                            Editar producto
+                        </a>
+
+                        <form method="POST" action="cambiar_estado_producto.php">
+
+                            <input
+                                type="hidden"
+                                name="csrf_token"
+                                value="<?php echo htmlspecialchars($_SESSION["csrf_token"]); ?>"
+                            >
+
+                            <input
+                                type="hidden"
+                                name="id_producto"
+                                value="<?php echo (int)$producto["id_producto"]; ?>"
+                            >
+
+                            <input
+                                type="hidden"
+                                name="actividad"
+                                value="<?php echo (int)$producto["actividad"] === 1 ? 0 : 1; ?>"
+                            >
+
+                            <button type="submit">
+                                <?php echo (int)$producto["actividad"] === 1
+                                    ? "Desactivar"
+                                    : "Reactivar"; ?>
+                            </button>
+
+                        </form>
 
                     </article>
                 <?php endwhile; ?>

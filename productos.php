@@ -1,214 +1,856 @@
 <?php
+
 session_start();
-include("conexion.php");
 
-$id_minimarket = filter_input(INPUT_GET, "id", FILTER_VALIDATE_INT);
+require __DIR__ . '/conexion.php';
 
-$minimarket = null;
-$productos = null;
 
-if ($id_minimarket !== false && $id_minimarket !== null && $id_minimarket > 0) {
+// GENERAR TOKEN DE SEGURIDAD
 
-    $sql = "SELECT id_minimarket, nombre
-            FROM minimarkets
-            WHERE id_minimarket = ? AND actividad = 1";
+if (empty($_SESSION['csrf_carrito'])) {
 
-    $stmt = $conexion->prepare($sql);
-    $stmt->bind_param("i", $id_minimarket);
-    $stmt->execute();
+    $_SESSION['csrf_carrito'] = bin2hex(random_bytes(32));
 
-    $resultado = $stmt->get_result();
-    $minimarket = $resultado->fetch_assoc();
-    $stmt->close();
-
-    if ($minimarket) {
-        $sql = "SELECT id_producto, nombre, descripcion,
-                       precio, stock, categoria, imagen
-                FROM productos
-                WHERE id_minimarket = ? AND actividad = 1
-                ORDER BY nombre ASC";
-
-        $stmt = $conexion->prepare($sql);
-        $stmt->bind_param("i", $id_minimarket);
-        $stmt->execute();
-
-        $productos = $stmt->get_result();
-    }
 }
+
+
+// RECUPERAR MENSAJES DEL CARRITO
+
+$mensaje = $_SESSION['mensaje_carrito'] ?? null;
+
+unset($_SESSION['mensaje_carrito']);
+
+
+// FUNCIÓN PARA ESCAPAR CONTENIDO HTML
+
+function catEsc($v) {
+
+    return htmlspecialchars(
+        (string)$v,
+        ENT_QUOTES | ENT_SUBSTITUTE,
+        'UTF-8'
+    );
+
+}
+
+
+// OBTENER FILTROS DEL CATÁLOGO
+
+$id = filter_input(
+    INPUT_GET,
+    'id',
+    FILTER_VALIDATE_INT,
+    ['options' => ['min_range' => 1]]
+);
+
+$buscar = trim(
+    is_string($_GET['buscar'] ?? null) ? $_GET['buscar'] : ''
+);
+
+$categoria = trim(
+    is_string($_GET['categoria'] ?? null) ? $_GET['categoria'] : ''
+);
+
+
+// INICIALIZAR VARIABLES
+
+$tienda = null;
+$productos = [];
+$categorias = [];
+
+$error = false;
+$invalido = isset($_GET['id']) && !$id;
+
+
+// CONSULTAR INFORMACIÓN DEL CATÁLOGO
+
+try {
+
+    // Obtener información del minimarket seleccionado
+    if ($id) {
+
+        $s = $conexion->prepare(
+            'SELECT m.*, z.nombre AS zona
+            FROM minimarkets m
+            LEFT JOIN zona z ON z.id = m.id_zona
+            WHERE m.id_minimarket = ?
+                AND m.actividad = 1'
+        );
+
+        $s->bind_param('i', $id);
+
+        $s->execute();
+
+        $tienda = $s->get_result()->fetch_assoc();
+
+        $s->close();
+
+        // Verificar disponibilidad del minimarket
+        if (!$tienda) {
+
+            $invalido = true;
+
+        }
+
+    }
+
+
+    // CONSULTAR CATEGORÍAS Y PRODUCTOS
+
+    if (!$invalido) {
+
+        // Consulta base para productos y comercios activos
+        $base = ' FROM productos p
+            JOIN minimarkets m ON m.id_minimarket = p.id_minimarket
+            WHERE p.actividad = 1
+                AND m.actividad = 1';
+
+        // Limitar resultados al minimarket seleccionado
+        $local = $id ? ' AND p.id_minimarket = ?' : '';
+
+
+        // Obtener categorías disponibles
+
+        $s = $conexion->prepare(
+            'SELECT DISTINCT TRIM(p.categoria) AS categoria' .
+            $base .
+            $local .
+            " AND TRIM(p.categoria) <> ''
+            ORDER BY categoria"
+        );
+
+        if ($id) {
+
+            $s->bind_param('i', $id);
+
+        }
+
+        $s->execute();
+
+        $categorias = $s->get_result()->fetch_all(MYSQLI_ASSOC);
+
+        $s->close();
+
+
+        // Obtener productos según los filtros seleccionados
+
+        $sql = 'SELECT p.*, m.nombre AS comercio' .
+            $base .
+            $local .
+            " AND (? = '' OR p.nombre LIKE ?)
+              AND (? = '' OR TRIM(p.categoria) = ?)
+            ORDER BY p.nombre, p.id_producto";
+
+        $s = $conexion->prepare($sql);
+
+        $patron = '%' . $buscar . '%';
+
+        // Aplicar parámetros según el tipo de catálogo
+        if ($id) {
+
+            $s->bind_param(
+                'issss',
+                $id,
+                $buscar,
+                $patron,
+                $categoria,
+                $categoria
+            );
+
+        } else {
+
+            $s->bind_param(
+                'ssss',
+                $buscar,
+                $patron,
+                $categoria,
+                $categoria
+            );
+
+        }
+
+        $s->execute();
+
+        $productos = $s->get_result()->fetch_all(MYSQLI_ASSOC);
+
+        $s->close();
+
+    }
+
+
+    // ALTERNAR PRODUCTOS DE DISTINTOS MINIMARKETS
+
+    // Mantener el orden por nombre dentro de cada comercio
+    if (!$id && $productos) {
+
+        $grupos = [];
+
+        // Agrupar productos por minimarket
+        foreach ($productos as $producto) {
+
+            $grupos[$producto['id_minimarket']][] = $producto;
+
+        }
+
+        $productos = [];
+
+        // Intercalar productos de los distintos comercios
+        for ($i = 0, $restantes = true; $restantes; $i++) {
+
+            $restantes = false;
+
+            foreach ($grupos as $grupo) {
+
+                if (isset($grupo[$i])) {
+
+                    $productos[] = $grupo[$i];
+
+                    $restantes = true;
+
+                }
+
+            }
+
+        }
+
+    }
+
+} catch (Throwable $e) {
+
+    // Registrar errores del catálogo
+    error_log('Catalogo: ' . $e->getMessage());
+
+    $error = true;
+
+}
+
 ?>
 
-<!DOCTYPE html>
+<!doctype html>
+
 <html lang="es">
+
 <head>
+
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+
     <title>Productos | MiniAppKet</title>
-    <link rel="stylesheet" href="css/productos.css">
+
+    <!-- Icono de la página -->
+    <link rel="icon" href="assets/img/identidad/favicon.svg">
+
+    <!-- Hojas de estilo -->
+    <link rel="stylesheet" href="css/variables.css">
+    <link rel="stylesheet" href="css/navbar.css">
+    <link rel="stylesheet" href="css/index.css">
+    <link rel="stylesheet" href="css/catalogo.css">
+
+    <!-- Barra de navegación -->
+    <script defer src="js/navbar.js"></script>
+
+    <!-- Sistema de notificaciones -->
+    <link rel="stylesheet" href="css/notificaciones.css">
+    <script defer src="js/notificaciones.js"></script>
+
+    <!-- Gestión del carrito mediante AJAX -->
+    <script defer src="js/catalogo-carrito.js"></script>
+
 </head>
 
 <body>
 
-<section>
-    <nav>
-        <div class="logo-navbar">
-            <a href="index.php">
-                <img src="img/logo-miniappket.png" alt="MiniAppKet">
+    <!-- BARRA DE NAVEGACIÓN -->
+
+    <?php require __DIR__ . '/includes/navbar.php'; ?>
+
+
+    <!-- CONTENEDOR DE NOTIFICACIONES -->
+
+    <div
+        id="mk-notificaciones"
+        class="cat-toast"
+        aria-label="Notificaciones"
+    ></div>
+
+
+    <!-- CONTENIDO PRINCIPAL -->
+
+    <main class="home-wrap home-section mk-catalogo">
+
+        <!-- PERFIL INDIVIDUAL DEL MINIMARKET -->
+
+        <?php if ($tienda && !$error): ?>
+
+            <a class="home-link" href="minimarkets.php">
+                ← Volver a minimarkets
             </a>
-        </div>
 
-        <div class="boton-navbar">
-            <a href="minimarkets.php">Minimarkets</a>
-            <a href="minimarkets.php">Productos</a>
-            <a href="#">Pedidos</a>
-            <a href="#">Carrito</a>
-        </div>
+            <header class="store-profile">
 
-        <form class="buscador-navbar" action="productos.php" method="GET">
-            <?php if ($minimarket): ?>
-                <input type="hidden" name="id"
-                       value="<?php echo (int)$minimarket["id_minimarket"]; ?>">
-            <?php endif; ?>
+                <div class="store-profile-main">
 
-            <input type="search" name="buscar"
-                   placeholder="Buscar productos..."
-                   value="<?php echo htmlspecialchars($_GET["buscar"] ?? ""); ?>">
+                    <!-- Imagen del minimarket -->
 
-            <button type="submit" aria-label="Buscar">🔍</button>
-        </form>
+                    <div class="store-photo">
 
-        <div class="boton-login">
-            <?php if (isset($_SESSION["id_usuario"])): ?>
-                <span class="bienvenida-usuario">
-                    Bienvenido, <?php echo htmlspecialchars($_SESSION["nombre"]); ?>
-                </span>
-                <div class="menu-perfil">
-                    <button type="button" class="boton-perfil" aria-label="Menú de perfil">
-                        <span>👤</span>
-                        <span class="flecha-perfil">▼</span>
-                    </button>
+                        <?php if (!empty($tienda['imagen'])): ?>
 
-                    <div class="opciones-perfil">
-                        <a href="cerrar_sesion.php">Cerrar sesión</a>
+                            <img
+                                src="<?= catEsc($tienda['imagen']) ?>"
+                                alt="<?= catEsc($tienda['nombre']) ?>"
+                            >
+
+                        <?php else: ?>
+
+                            <span>MK</span>
+
+                        <?php endif; ?>
+
                     </div>
+
+
+                    <!-- Información del comercio -->
+
+                    <div class="store-copy">
+
+                        <p class="cat-kicker">COMERCIO LOCAL</p>
+
+                        <h1><?= catEsc($tienda['nombre']) ?></h1>
+
+                        <p>
+                            <?= catEsc($tienda['zona'] ?? '') ?>
+                            · <?= catEsc($tienda['direccion']) ?>
+                        </p>
+
+                        <!-- Descripción del minimarket -->
+
+                        <p>
+                            <?= nl2br(catEsc(
+                                trim($tienda['descripcion'] ?? '') ?:
+                                'Descubre los productos de este comercio local.'
+                            )) ?>
+                        </p>
+
+                        <!-- Disponibilidad de delivery -->
+
+                        <p class="<?= $tienda['delivery_disponible'] ? 'cat-stock' : 'cat-kicker' ?>">
+
+                            <?= $tienda['delivery_disponible']
+                                ? '✓ Delivery disponible'
+                                : 'Retiro en local'
+                            ?>
+
+                        </p>
+
+                    </div>
+
                 </div>
-            <?php else: ?>
-                <a href="login.php">Iniciar sesión</a>
-            <?php endif; ?>
-        </div>
-    </nav>
-</section>
 
-<main class="catalogo">
 
-    <?php if (!$minimarket): ?>
+                <!-- CONDICIONES DE ENTREGA -->
 
-        <section class="mensaje-catalogo">
-            <h1>¡Encuentra tus productos favoritos!</h1>
-            <p>Primero selecciona un minimarket para ver su catálogo.</p>
-            <a href="minimarkets.php" class="btn-volver">
-                Explorar minimarkets
-            </a>
-        </section>
+                <div class="store-facts">
 
-    <?php else: ?>
+                    <div>
 
-        <header class="encabezado-catalogo">
-            <p class="subtitulo-catalogo">CATÁLOGO DE PRODUCTOS</p>
+                        <span>Preparación estimada</span>
 
-            <h1><?php echo htmlspecialchars($minimarket["nombre"]); ?></h1>
-            <p>Explora los productos disponibles en este minimarket.</p>
-            <a href="minimarkets.php" class="enlace-volver">
-                ← Ver otros minimarkets
-            </a>
-        </header>
+                        <strong>
+                            <?= (int)$tienda['tiempo_preparacion'] ?> min
+                        </strong>
 
-        <?php
-        $lista_productos = [];
+                    </div>
 
-        while ($producto = $productos->fetch_assoc()) {
-            $buscar = trim($_GET["buscar"] ?? "");
+                    <?php if ($tienda['delivery_disponible']): ?>
 
-            if (
-                $buscar === "" ||
-                stripos($producto["nombre"], $buscar) !== false
-            ) {
-                $lista_productos[] = $producto;
-            }
-        }
-        ?>
+                        <div>
 
-        <?php if (count($lista_productos) > 0): ?>
+                            <span>Costo de envío</span>
 
-            <div class="productos-grid">
-                <?php foreach ($lista_productos as $producto): ?>
-                    <article class="producto-card">
-                        <div class="imagen-producto">
-                            <?php if (!empty($producto["imagen"])): ?>
-                                <img
-                                    src="<?php echo htmlspecialchars($producto["imagen"]); ?>"
-                                    alt="<?php echo htmlspecialchars($producto["nombre"]); ?>"
-                                >
-                            <?php else: ?>
-                                <div class="sin-imagen">📦</div>
-                            <?php endif; ?>
+                            <strong>$<?= number_format(
+                                $tienda['costo_delivery'],
+                                0,
+                                ',',
+                                '.'
+                            ) ?></strong>
+
                         </div>
 
-                        <div class="contenido-producto">
+                        <div>
 
-                            <?php if (!empty($producto["categoria"])): ?>
-                                <span class="categoria-producto">
-                                    <?php echo htmlspecialchars($producto["categoria"]); ?>
-                                </span>
+                            <span>Mínimo delivery</span>
+
+                            <strong>$<?= number_format(
+                                $tienda['monto_minimo_delivery'],
+                                0,
+                                ',',
+                                '.'
+                            ) ?></strong>
+
+                        </div>
+
+                    <?php endif; ?>
+
+                </div>
+
+            </header>
+
+            <h2>¿Qué buscas hoy?</h2>
+
+
+        <!-- ENCABEZADO DEL CATÁLOGO GENERAL -->
+
+        <?php else: ?>
+
+            <header>
+
+                <p class="cat-kicker">CATÁLOGO DE PRODUCTOS</p>
+
+                <h1>¿Qué buscas hoy?</h1>
+
+                <p>
+                    Encuentra lo que necesitas en los comercios de la plataforma.
+                </p>
+
+                <a class="home-link" href="minimarkets.php">
+                    Explorar minimarkets
+                </a>
+
+            </header>
+
+        <?php endif; ?>
+
+
+        <!-- MENSAJES DEL CARRITO -->
+
+        <?php if ($mensaje): ?>
+
+            <p
+                class="cat-message <?= !empty($mensaje['ok']) ? 'cat-ok' : 'cat-error' ?>"
+                role="status"
+            >
+
+                <?= catEsc($mensaje['texto'] ?? '') ?>
+
+                <a href="carrito/ver_carrito.php">Ver carrito</a>
+
+            </p>
+
+        <?php endif; ?>
+
+
+        <!-- VALIDAR DISPONIBILIDAD DEL CATÁLOGO -->
+
+        <?php if ($error || $invalido): ?>
+
+            <p class="home-empty" role="alert">
+
+                <?= $error
+                    ? 'No pudimos cargar el catálogo.'
+                    : 'Este minimarket no está disponible.'
+                ?>
+
+            </p>
+
+        <?php else: ?>
+
+
+            <!-- BUSCADOR Y CATEGORÍAS -->
+
+            <section class="cat-discovery" aria-label="Explorar productos">
+
+                <!-- Formulario de búsqueda -->
+
+                <form
+                    class="cat-search"
+                    method="get"
+                    action="productos.php"
+                >
+
+                    <!-- Conservar minimarket seleccionado -->
+
+                    <?php if ($id): ?>
+
+                        <input
+                            type="hidden"
+                            name="id"
+                            value="<?= (int)$id ?>"
+                        >
+
+                    <?php endif; ?>
+
+
+                    <!-- Conservar categoría seleccionada -->
+
+                    <?php if ($categoria !== ''): ?>
+
+                        <input
+                            type="hidden"
+                            name="categoria"
+                            value="<?= catEsc($categoria) ?>"
+                        >
+
+                    <?php endif; ?>
+
+                    <label for="cat-buscar">
+                        Busca tus productos favoritos
+                    </label>
+
+                    <div>
+
+                        <input
+                            id="cat-buscar"
+                            type="search"
+                            name="buscar"
+                            value="<?= catEsc($buscar) ?>"
+                            placeholder="Ej. Leche, pan, bebidas..."
+                            maxlength="150"
+                        >
+
+                        <button class="home-btn">Buscar</button>
+
+                    </div>
+
+                </form>
+
+
+                <!-- FILTROS POR CATEGORÍA -->
+
+                <div class="cat-options">
+
+                    <?php foreach (array_merge(
+                        [['categoria' => '']],
+                        $categorias
+                    ) as $c):
+
+                        $nombre = $c['categoria'];
+
+                        // Normalizar nombre para identificar la categoría
+                        $clave = strtolower(strtr($nombre, [
+                            'Á' => 'a',
+                            'É' => 'e',
+                            'Í' => 'i',
+                            'Ó' => 'o',
+                            'Ú' => 'u',
+                            'á' => 'a',
+                            'é' => 'e',
+                            'í' => 'i',
+                            'ó' => 'o',
+                            'ú' => 'u'
+                        ]));
+
+                        // Icono predeterminado
+                        $icono = '🛒';
+
+                        // Seleccionar icono según la categoría
+                        foreach ([
+                            'bebid' => '🥤',
+                            'snack' => '🍪',
+                            'lact' => '🥛',
+                            'limpieza' => '🧽',
+                            'frut' => '🍎',
+                            'verdur' => '🥕',
+                            'pan' => '🍞',
+                            'aliment' => '🍚',
+                            'congel' => '❄️',
+                            'higiene' => '🧴',
+                            'mascota' => '🐾'
+                        ] as $prefijo => $simbolo) {
+
+                            if (str_contains($clave, $prefijo)) {
+
+                                $icono = $simbolo;
+
+                                break;
+
+                            }
+
+                        }
+
+                        // Conservar filtros en los enlaces de categorías
+                        $params = array_filter(
+                            [
+                                'id' => $id,
+                                'buscar' => $buscar,
+                                'categoria' => $nombre
+                            ],
+                            static fn($v) =>
+                                $v !== '' &&
+                                $v !== null &&
+                                $v !== false
+                        );
+
+                        // Generar enlace de la categoría
+                        $url = 'productos.php' .
+                            ($params ? '?' . http_build_query($params) : '');
+
+                    ?>
+
+                        <a
+                            class="cat-option<?= $categoria === $nombre ? ' is-active' : '' ?>"
+                            href="<?= catEsc($url) ?>"
+                            <?= $categoria === $nombre ? 'aria-current="true"' : '' ?>
+                        >
+                            <span aria-hidden="true"><?= $nombre === '' ? '▦' : $icono ?></span><?= catEsc($nombre === '' ? 'Todos' : $nombre) ?>
+                        </a>
+
+                    <?php endforeach; ?>
+
+                </div>
+
+            </section>
+
+
+            <!-- ENCABEZADO DE RESULTADOS -->
+
+            <div class="cat-results">
+
+                <div>
+
+                    <h2>
+                        <?= catEsc(
+                            $categoria !== ''
+                                ? $categoria
+                                : 'Explora nuestros productos'
+                        ) ?>
+                    </h2>
+
+                    <p>
+                        <?= catEsc($tienda['nombre'] ?? 'Todos los minimarkets') ?>
+                        · <?= count($productos) ?> productos
+                    </p>
+
+                </div>
+
+                <!-- Limpiar filtros de búsqueda -->
+
+                <?php if ($buscar !== '' || $categoria !== ''): ?>
+
+                    <a
+                        class="home-link"
+                        href="productos.php<?= $id ? '?id=' . (int)$id : '' ?>"
+                    >
+                        Limpiar filtros
+                    </a>
+
+                <?php endif; ?>
+
+            </div>
+
+
+            <!-- MENSAJE CUANDO NO EXISTEN PRODUCTOS -->
+
+            <?php if (!$productos): ?>
+
+                <p class="home-empty">
+                    No encontramos productos con estos filtros.
+                </p>
+
+            <?php endif; ?>
+
+
+            <!-- LISTADO DE PRODUCTOS -->
+
+            <div class="home-cards">
+
+                <?php foreach ($productos as $p): ?>
+
+                    <article class="home-card cat-card">
+
+                        <!-- Imagen del producto -->
+
+                        <div class="home-photo">
+
+                            <?php if ($p['imagen']): ?>
+
+                                <img
+                                    loading="lazy"
+                                    src="<?= catEsc($p['imagen']) ?>"
+                                    alt="<?= catEsc($p['nombre']) ?>"
+                                >
+
+                            <?php else: ?>
+
+                                <span>MK</span>
+
                             <?php endif; ?>
 
-                            <h2>
-                                <?php echo htmlspecialchars($producto["nombre"]); ?>
-                            </h2>
+                        </div>
 
-                            <?php if (!empty($producto["descripcion"])): ?>
-                                <p class="descripcion-producto">
-                                    <?php echo htmlspecialchars($producto["descripcion"]); ?>
-                                </p>
-                            <?php endif; ?>
 
-                            <p class="precio-producto">
-                                $<?php echo number_format($producto["precio"], 0, ",", "."); ?>
+                        <!-- INFORMACIÓN DEL PRODUCTO -->
+
+                        <div class="home-card-body">
+
+                            <!-- Categoría -->
+
+                            <p class="cat-kicker">
+                                <?= catEsc($p['categoria']) ?>
                             </p>
 
-                            <?php if ((int)$producto["stock"] > 0): ?>
-                                <p class="stock-disponible">
-                                    Disponible: <?php echo (int)$producto["stock"]; ?> unidades
-                                </p>
-                            <?php else: ?>
-                                <p class="stock-agotado">Producto agotado</p>
+                            <!-- Nombre -->
+
+                            <h2><?= catEsc($p['nombre']) ?></h2>
+
+                            <!-- Minimarket al que pertenece -->
+
+                            <a
+                                class="home-link"
+                                href="productos.php?id=<?= (int)$p['id_minimarket'] ?>"
+                            >
+                                <?= catEsc($p['comercio']) ?>
+                            </a>
+
+                            <!-- Descripción -->
+
+                            <p><?= catEsc($p['descripcion']) ?></p>
+
+                            <!-- Precio -->
+
+                            <strong class="cat-price">$<?= number_format(
+                                $p['precio'],
+                                0,
+                                ',',
+                                '.'
+                            ) ?></strong>
+
+                            <!-- Disponibilidad de stock -->
+
+                            <p class="<?= $p['stock'] > 0 ? 'cat-stock' : 'cat-out' ?>">
+
+                                <?= $p['stock'] > 0
+                                    ? 'Disponible: ' . (int)$p['stock'] . ' unidades'
+                                    : 'Producto agotado'
+                                ?>
+
+                            </p>
+
+
+                            <!-- FORMULARIO PARA AGREGAR AL CARRITO -->
+
+                            <?php if (
+                                $p['stock'] > 0 &&
+                                ($_SESSION['rol'] ?? '') === 'cliente'
+                            ): ?>
+
+                                <form
+                                    class="cat-cart"
+                                    method="post"
+                                    action="carrito/agregar_producto.php"
+                                >
+
+                                    <!-- Token de seguridad -->
+
+                                    <input
+                                        type="hidden"
+                                        name="csrf"
+                                        value="<?= catEsc($_SESSION['csrf_carrito']) ?>"
+                                    >
+
+                                    <!-- Identificador del producto -->
+
+                                    <input
+                                        type="hidden"
+                                        name="id_producto"
+                                        value="<?= (int)$p['id_producto'] ?>"
+                                    >
+
+
+                                    <!-- Conservar navegación y filtros -->
+
+                                    <input
+                                        type="hidden"
+                                        name="volver_catalogo"
+                                        value="1"
+                                    >
+
+                                    <input
+                                        type="hidden"
+                                        name="volver_minimarket"
+                                        value="<?= (int)$id ?>"
+                                    >
+
+                                    <input
+                                        type="hidden"
+                                        name="volver_buscar"
+                                        value="<?= catEsc($buscar) ?>"
+                                    >
+
+                                    <input
+                                        type="hidden"
+                                        name="volver_categoria"
+                                        value="<?= catEsc($categoria) ?>"
+                                    >
+
+
+                                    <!-- Seleccionar cantidad -->
+
+                                    <label>
+
+                                        Cantidad
+
+                                        <input
+                                            type="number"
+                                            name="cantidad"
+                                            min="1"
+                                            max="<?= (int)$p['stock'] ?>"
+                                            value="1"
+                                            required
+                                        >
+
+                                    </label>
+
+                                    <button class="home-btn home-dark">
+                                        Agregar al carrito
+                                    </button>
+
+                                </form>
+
+
+                            <!-- ACCESO PARA USUARIOS NO AUTENTICADOS -->
+
+                            <?php elseif (
+                                $p['stock'] > 0 &&
+                                !isset($_SESSION['id_usuario'])
+                            ): ?>
+
+                                <a
+                                    class="home-btn home-dark"
+                                    href="login.php"
+                                >
+                                    Inicia sesión para comprar
+                                </a>
+
                             <?php endif; ?>
+
                         </div>
+
                     </article>
 
                 <?php endforeach; ?>
 
             </div>
 
-        <?php else: ?>
-
-            <div class="mensaje-catalogo">
-                <h2>No encontramos productos</h2>
-                <p>
-                    <?php if (!empty($_GET["buscar"])): ?>
-                        No hay productos que coincidan con tu búsqueda.
-                    <?php else: ?>
-                        Este minimarket todavía no tiene productos registrados.
-                    <?php endif; ?>
-                </p>
-            </div>
         <?php endif; ?>
-    <?php endif; ?>
-</main>
-</body>
-</html>
 
-<?php
-if (isset($stmt) && $stmt instanceof mysqli_stmt) {
-    $stmt->close();
-}
-?>
+    </main>
+
+
+    <!-- PIE DE PÁGINA -->
+
+    <footer class="home-footer">
+
+        <div class="home-wrap">
+
+            <strong>MiniApp<span>Ket</span></strong>
+
+            <p>Compra libre, seguro y desde casa.</p>
+
+        </div>
+
+    </footer>
+
+</body>
+
+</html>

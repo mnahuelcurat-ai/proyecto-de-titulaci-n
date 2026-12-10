@@ -593,3 +593,125 @@ body {
     color: #14558b;
     font-weight: bold;
 }
+
+
+/* ===== TABLA DE USUARIOS ===== */
+
+.tabla-usuarios {
+    width: 100%;
+    overflow-x: auto;
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+    border: 1px solid #e5edf3;
+}
+
+.tabla-usuarios table {
+    width: 100%;
+    min-width: 950px;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.tabla-usuarios thead {
+    background: #eaf5fc;
+}
+
+.tabla-usuarios th {
+    color: #2878b5;
+    font-size: 13px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.tabla-usuarios th,
+.tabla-usuarios td {
+    padding: 16px 18px;
+    border-bottom: 1px solid #e8eef3;
+}
+
+.tabla-usuarios td {
+    font-size: 14px;
+    color: #536575;
+    vertical-align: middle;
+}
+
+.tabla-usuarios tbody tr:hover {
+    background: #f8fbfd;
+}
+
+.tabla-usuarios tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* Estados de las cuentas */
+
+.tabla-usuarios .estado {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.tabla-usuarios .estado.activo {
+    background: #e4f7ec;
+    color: #218653;
+}
+
+.tabla-usuarios .estado.inactivo {
+    background: #fce8e8;
+    color: #b83c3c;
+}
+
+/* Botones de acciones */
+
+.tabla-usuarios .acciones-usuario {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+}
+
+.tabla-usuarios .acciones-usuario form {
+    margin: 0;
+}
+
+.tabla-usuarios .btn-editar,
+.tabla-usuarios .btn-desactivar,
+.tabla-usuarios .btn-activar {
+    display: inline-block;
+    padding: 9px 13px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: bold;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.tabla-usuarios .btn-desactivar,
+.tabla-usuarios .btn-activar {
+    border: none;
+}
+
+.tabla-usuarios .btn-editar:hover,
+.tabla-usuarios .btn-desactivar:hover,
+.tabla-usuarios .btn-activar:hover {
+    transform: translateY(-1px);
+}
+
+/* Mensajes de confirmación */
+
+.mensaje-exito {
+    margin: 15px 0;
+    padding: 13px 16px;
+    border: 1px solid #bce5ca;
+    border-radius: 8px;
+    background: #e9f8ee;
+    color: #218653;
+    font-size: 14px;
+    font-weight: bold;
+}

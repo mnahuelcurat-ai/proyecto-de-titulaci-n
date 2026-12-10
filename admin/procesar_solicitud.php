@@ -1,5 +1,7 @@
 <?php
-include('conexion.php');
+session_start();
+if (($_SESSION["rol"] ?? "") !== "admin" || empty($_SESSION["id_usuario"])) { http_response_code(403); exit("Acceso no permitido."); }
+require_once __DIR__ . "/../conexion.php";
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     header("Location: solicitudes_minimarket.php");
@@ -35,19 +37,21 @@ try {
 
     if ($accion === "aceptar") {
 
+        $descripcion = mb_substr(trim($solicitud["descripcion"] ?? ""), 0, 500, "UTF-8");
         $sql_insertar = "INSERT INTO minimarkets
-            (nombre, direccion, id_zona, telefono, imagen)
-            VALUES (?, ?, ?, ?, ?)";
+            (nombre, direccion, id_zona, telefono, imagen, descripcion)
+            VALUES (?, ?, ?, ?, ?, ?)";
 
         $stmt = $conexion->prepare($sql_insertar);
 
         $stmt->bind_param(
-            "ssiss",
+            "ssisss",
             $solicitud["nombre_minimarket"],
             $solicitud["direccion"],
             $solicitud["id_zona"],
             $solicitud["telefono"],
-            $solicitud["imagen"]
+            $solicitud["imagen"],
+            $descripcion
         );
 
         $stmt->execute();

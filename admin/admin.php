@@ -5,14 +5,14 @@ if (!isset($_SESSION["id_usuario"]) || $_SESSION["rol"] !== "admin") {
     exit;
 }
 
-include('conexion.php');
+require_once __DIR__ . "/../conexion.php";
 ?>
 
 
 <!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
-    <link rel="stylesheet" href="css/admin.css">
+    <link rel="stylesheet" href="../css/admin.css">
     <title>Panel de administración</title>
 </head>
 
@@ -26,7 +26,7 @@ include('conexion.php');
         <a href="solicitudes_minimarket.php">Solicitudes</a>
         <a href="minimarkets_admin.php">Minimarkets registrados</a>
         <a href="usuarios_admin.php">Usuarios</a>
-        <a href="cerrar_sesion.php" class="logout-admin">Cerrar sesión</a>
+        <a href="../cerrar_sesion.php" class="logout-admin">Cerrar sesión</a>
     </nav>
 
     <main class="contenido-admin">
@@ -44,7 +44,7 @@ include('conexion.php');
             <div class="minimarkets-admin">
                 <h2>Minimarkets registrados</h2>
                 <h3>Revisa los minimarkets que trabajan con nosotros</h3>
-                <a href="#">Ver minimarkets</a>
+                <a href="minimarkets_admin.php">Ver minimarkets</a>
             </div>
 
             <div class="usuarios-admin">

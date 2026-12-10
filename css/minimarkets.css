@@ -238,3 +238,86 @@ nav {
 .boton-login:hover {
     background-color: #176bb5;
 }
+
+.bienvenida-usuario {
+    color: #010406;
+    font-size: 14px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.menu-perfil {
+    position: relative;
+}
+
+.boton-perfil {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 9px 12px;
+    border: none;
+    border-radius: 8px;
+    background-color: #e8f5ff;
+    color: #2878b5;
+    cursor: pointer;
+    transition: background-color 0.3s;
+}
+
+.boton-perfil:hover {
+    background-color: #d4ebfc;
+}
+
+.boton-perfil span:first-child {
+    font-size: 20px;
+}
+
+.flecha-perfil {
+    font-size: 10px;
+}
+
+.opciones-perfil {
+    display: none;
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    min-width: 155px;
+    padding: 6px;
+    background-color: #ffffff;
+    border: 1px solid #e2eaf1;
+    border-radius: 9px;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.12);
+    z-index: 1000;
+}
+
+.menu-perfil:hover .opciones-perfil,
+.menu-perfil:focus-within .opciones-perfil {
+    display: block;
+}
+
+.opciones-perfil a {
+    display: block;
+    padding: 11px 12px;
+    border-radius: 6px;
+    color: #263746;
+    text-decoration: none;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.opciones-perfil a:hover {
+    background-color: #aa1e1e;
+    color: #f1f4f7;
+}
+
+.iniciar-sesion a{
+    background-color:#2a85d4;
+    color:#010406;
+    padding: 10px;
+    border-radius: 5px;
+    text-decoration: none;
+}
+
+.iniciar-sesion a:hover{
+    background-color: #dceeff;
+}

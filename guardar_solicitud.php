@@ -15,6 +15,8 @@ $direccion = trim($_POST["direccion"] ?? "");
 $id_zona = filter_input(INPUT_POST, "id_zona", FILTER_VALIDATE_INT);
 $descripcion = trim($_POST["descripcion"] ?? "");
 
+if (mb_strlen($descripcion, "UTF-8") > 500) { exit("La descripción no puede superar 500 caracteres."); }
+
 if (
     $nombre_minimarket === "" ||
     $nombre_dueno === "" ||

@@ -62,7 +62,7 @@ $resultado_zonas = $conexion->query($sql);
             </select>
 
             <label for="descripcion">Descripción del minimarket</label>
-            <textarea id="descripcion" name="descripcion"
+            <textarea id="descripcion" name="descripcion" maxlength="500"
                       rows="4" maxlength="2000"
                       placeholder="Cuéntanos brevemente sobre tu negocio"></textarea>
 

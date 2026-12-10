@@ -15,7 +15,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     exit;
 }
 
-include("conexion.php");
+require_once __DIR__ . "/../conexion.php";
 
 $id_minimarket = filter_input(
     INPUT_POST,

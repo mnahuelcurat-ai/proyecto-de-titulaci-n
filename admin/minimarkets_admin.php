@@ -10,7 +10,7 @@ if (
     exit;
 }
 
-include("conexion.php");
+require_once __DIR__ . "/../conexion.php";
 
 $sql = "SELECT
             m.id_minimarket,
@@ -39,7 +39,7 @@ if (!$resultado) {
 
     <title>Minimarkets registrados | MiniAppKet</title>
 
-    <link rel="stylesheet" href="css/admin.css">
+    <link rel="stylesheet" href="../css/admin.css">
 </head>
 
 <body>
@@ -63,8 +63,8 @@ if (!$resultado) {
         <a href="admin.php">Inicio</a>
         <a href="solicitudes_minimarket.php">Solicitudes</a>
         <a href="minimarkets_admin.php">Minimarkets registrados</a>
-        <a href="#">Usuarios</a>
-        <a href="cerrar_sesion.php" class="logout-admin">Cerrar sesión</a>
+        <a href="usuarios_admin.php">Usuarios</a>
+        <a href="../cerrar_sesion.php" class="logout-admin">Cerrar sesión</a>
     </nav>
 
 <main class="contenedor-admin">
@@ -116,7 +116,7 @@ if (!$resultado) {
 
                                         <?php if (!empty($minimarket["imagen"])): ?>
                                             <img
-                                                src="<?php echo htmlspecialchars($minimarket["imagen"]); ?>"
+                                                src="../<?php echo htmlspecialchars($minimarket["imagen"]); ?>"
                                                 alt=""
                                                 class="imagen-minimarket"
                                             >

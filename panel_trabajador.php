@@ -63,6 +63,7 @@ $stmt->close();
         <p>Selecciona una opción para comenzar.</p>
 
         <div class="tarjetas-panel">
+<article class="tarjeta-panel"><h3>Mis repartos</h3><p>Consulta tus entregas asignadas.</p><a class="btn-panel" href="repartos/mis_repartos.php">Mis repartos</a></article>
             <article class="tarjeta-panel">
                 <div class="icono-tarjeta">📦</div>
                 <h3>Productos</h3>
@@ -74,7 +75,23 @@ $stmt->close();
                 <div class="icono-tarjeta">🗃️</div>
                 <h3>Inventario</h3>
                 <p>Consulta las existencias y mantén el stock de tus productos actualizado.</p>
-                <a href="gestionar_productos.php" class="btn-panel">Ver inventario</a>
+                <a href="inventario/gestionar_inventario.php" class="btn-panel">
+                    Ver inventario
+                </a>
+            </article>
+
+            <article class="tarjeta-panel">
+                <div class="icono-tarjeta">🛒</div>
+                <h3>Pedidos</h3>
+                <p>Consulta y gestiona los pedidos de tu minimarket.</p>
+                <a href="pedidos/gestionar_pedidos.php" class="btn-panel">Gestionar pedidos</a>
+            </article>
+
+            <article class="tarjeta-panel">
+                <div class="icono-tarjeta">🚚</div>
+                <h3>Delivery</h3>
+                <p>Configura la disponibilidad y las condiciones de reparto.</p>
+                <a href="delivery/configuracion.php" class="btn-panel">Configurar delivery</a>
             </article>
 
             <article class="tarjeta-panel">

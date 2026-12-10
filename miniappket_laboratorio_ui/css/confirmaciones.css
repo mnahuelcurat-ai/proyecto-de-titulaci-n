@@ -1,0 +1,1 @@
+.mk-dialog{border:1px solid var(--mk-border);border-radius:var(--mk-radius);padding:24px;width:min(420px,calc(100% - 32px));color:var(--mk-carbon);box-shadow:var(--mk-shadow)}.mk-dialog::backdrop{background:#0008}.mk-dialog h2{margin-top:0}
