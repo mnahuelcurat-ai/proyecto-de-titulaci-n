@@ -1,47 +1,31 @@
-// OBTENER FORMULARIO DE CONFIGURACIÓN DE DELIVERY
-
+// ACTUALIZAR LA VISTA PREVIA SIN GUARDAR CAMBIOS
 const form = document.querySelector('#delivery-form');
 
 if (form) {
-
-    // Obtener elementos mediante su identificador
     const campo = id => document.getElementById(id);
-
-    // Formatear montos en pesos chilenos
     const moneda = n => Number(n).toLocaleString('es-CL', {
         style: 'currency',
         currency: 'CLP'
     });
 
-
-    // ACTUALIZAR VISTA PREVIA DEL DELIVERY
-
     function actualizar() {
-
-        // Comprobar si el servicio de delivery está habilitado
         const activo = campo('disponible').checked;
-
-        // Establecer el radio mínimo de cobertura
         campo('radio').min = activo ? '0.01' : '0';
+        campo('vista-estado').textContent = activo ? 'Delivery disponible' : 'Solo retiro en minimarket';
+        campo('vista-estado').classList.toggle('available', activo);
 
-        // Mostrar información según la modalidad disponible
-        campo('vista-delivery').textContent = (
-            activo
-                ? `Delivery disponible · ` +
-                  `Envío: ${moneda(campo('costo').value)} · ` +
-                  `Compra mínima: ${moneda(campo('minimo').value)} · ` +
-                  `Cobertura: ${campo('radio').value} km`
-                : 'Solo retiro presencial'
-        ) + ` · Preparación: ${campo('tiempo').value} minutos`;
+        // Los campos permanecen habilitados para conservar sus valores al enviar.
+        form.querySelectorAll('[data-delivery]').forEach(fila => {
+            fila.hidden = !activo;
+        });
 
+        campo('vista-costo').textContent = campo('costo').validity.valid ? moneda(campo('costo').value) : 'Valor pendiente';
+        campo('vista-minimo').textContent = campo('minimo').validity.valid ? moneda(campo('minimo').value) : 'Valor pendiente';
+        campo('vista-radio').textContent = campo('radio').validity.valid ? `${campo('radio').value} km` : 'Valor pendiente';
+        campo('vista-tiempo').textContent = campo('tiempo').validity.valid ? `${campo('tiempo').value} minutos` : 'Valor pendiente';
     }
 
-
-    // DETECTAR CAMBIOS EN EL FORMULARIO
-
     form.addEventListener('input', actualizar);
-
-    // Generar vista previa inicial
+    form.addEventListener('change', actualizar);
     actualizar();
-
 }

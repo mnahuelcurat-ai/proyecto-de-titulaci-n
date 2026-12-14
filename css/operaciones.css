@@ -1,0 +1,9 @@
+.op-card {background:var(--mk-surface);border:1px solid var(--mk-border);padding:20px;margin:16px 0;min-width:0}
+.op-card h2 {font-size:18px;margin:0 0 16px}
+.op-graficos {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.op-bar {display:grid;grid-template-columns:minmax(90px,1fr) minmax(30px,2fr) auto;align-items:center;gap:10px;margin:12px 0;font-size:13px}
+.op-bar>div {height:12px;background:var(--mk-bg)}
+.op-bar i {display:block;height:100%;background:var(--mk-orange)}
+.op-tabs {display:flex;gap:8px;margin:20px 0}
+.op-tabs a:not([aria-current]) {background:var(--mk-carbon)}
+@media(max-width:900px){.op-graficos{grid-template-columns:1fr}}

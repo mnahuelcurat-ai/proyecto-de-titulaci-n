@@ -1,277 +1,375 @@
 <?php
-session_start();
 
-if (!isset($_SESSION["id_usuario"]) || $_SESSION["rol"] !== "admin") {
-    header("Location: ../login.php");
-    exit;
+require __DIR__ . '/usuarios_seguridad.php';
+
+// Obtener y validar el identificador del usuario
+$id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+
+if (!$id || $id < 1) {
+    usuarios_volver('Usuario inválido.', true);
 }
 
-require_once __DIR__ . "/../conexion.php";
+// Obtener los datos del usuario
+function cargar_usuario(mysqli $conexion, int $id, bool $bloqueo = false): array {
 
-$id = filter_input(INPUT_GET, "id", FILTER_VALIDATE_INT);
+    $stmt = $conexion->prepare(
+        'SELECT
+            id_usuario,
+            nombre,
+            rut,
+            gmail,
+            rol,
+            id_minimarket,
+            activo
+         FROM usuarios
+         WHERE id_usuario = ?' . ($bloqueo ? ' FOR UPDATE' : '')
+    );
 
-if (!$id || $id <= 0) {
-    die("ID de usuario no válido.");
+    $stmt->bind_param('i', $id);
+    $stmt->execute();
+
+    $fila = $stmt->get_result()->fetch_assoc();
+
+    $stmt->close();
+
+    if (!$fila) {
+        throw new DomainException('Usuario no encontrado.');
+    }
+
+    return $fila;
 }
 
-// Obtener información del usuario
-$sql = "SELECT * FROM usuarios WHERE id_usuario = ?";
-$stmt = $conexion->prepare($sql);
-$stmt->bind_param("i", $id);
-$stmt->execute();
+// Comprobar la existencia del usuario
+try {
 
-$resultado = $stmt->get_result();
-$usuario = $resultado->fetch_assoc();
-$stmt->close();
+    $usuario = cargar_usuario($conexion, $id);
 
-if (!$usuario) {
-    die("El usuario no existe.");
+} catch (DomainException $ex) {
+
+    usuarios_volver($ex->getMessage(), true);
+
 }
 
-// Obtener minimarkets activos
-$sql = "SELECT id_minimarket, nombre
-        FROM minimarkets
-        WHERE actividad = 1
-        ORDER BY nombre ASC";
+$mensaje = '';
 
-$minimarkets = $conexion->query($sql);
+// Procesar la actualización de los datos
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-$mensaje = "";
+    usuarios_csrf();
 
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    try {
 
-    $nombre = trim($_POST["nombre"] ?? "");
-    $rut = $usuario["rut"];
-    $gmail = trim($_POST["gmail"] ?? "");
-    $rol = $_POST["rol"] ?? "";
-    $nueva_clave = $_POST["contrasena"] ?? "";
-    $id_minimarket = $_POST["id_minimarket"] ?? "";
+        usuarios_bloquear($conexion);
 
-    $rolesPermitidos = ["cliente", "trabajador", "repartidor", "admin"];
+        $usuario = cargar_usuario($conexion, $id, true);
 
-    if ($nombre === "" || $rut === "" || $gmail === "") {
-        $mensaje = "Completa todos los campos obligatorios.";
+        // Obtener los datos del formulario
+        $nombre = trim((string) ($_POST['nombre'] ?? ''));
+        $gmail = trim((string) ($_POST['gmail'] ?? ''));
 
-    } elseif (!filter_var($gmail, FILTER_VALIDATE_EMAIL)) {
-        $mensaje = "El correo electrónico no es válido.";
+        // Validar el nombre y correo electrónico
+        if (
+            $nombre === '' ||
+            mb_strlen($nombre) > 100 ||
+            strlen($gmail) > 150 ||
+            !filter_var($gmail, FILTER_VALIDATE_EMAIL)
+        ) {
+            throw new DomainException('Revisa el nombre y correo.');
+        }
 
-    } elseif (!in_array($rol, $rolesPermitidos, true)) {
-        $mensaje = "El rol seleccionado no es válido.";
+        $rol = $usuario['rol'];
+        $market = $usuario['id_minimarket'];
 
-    } elseif ($nueva_clave !== "" && strlen($nueva_clave) < 8) {
-        $mensaje = "La contraseña debe tener al menos 8 caracteres.";
+        // Solo las cuentas de cliente pueden recibir una primera asignación operativa manual
+        if ($rol === 'cliente' && $market === null) {
 
-    } else {
+            $rol = $_POST['rol'] ?? 'cliente';
 
-        // Comprobar si el correo o RUT pertenecen a otro usuario
-        $sql = "SELECT id_usuario FROM usuarios
-                WHERE gmail = ?
-                AND id_usuario != ?";
+            if (!in_array($rol, ['cliente', 'trabajador', 'repartidor'], true)) {
+                throw new DomainException('Rol no permitido.');
+            }
 
-        $stmt = $conexion->prepare($sql);
-        $stmt->bind_param("si", $gmail, $id);
-        $stmt->execute();
+            // Validar el minimarket asignado al personal
+            if ($rol !== 'cliente') {
 
-        $duplicado = $stmt->get_result()->num_rows > 0;
-        $stmt->close();
-
-        if ($duplicado) {
-            $mensaje = "El correo o RUT ya pertenece a otro usuario.";
-
-        } else {
-
-            // Los trabajadores necesitan un minimarket
-            if (in_array($rol, ["trabajador", "repartidor"], true)) {
-
-                $id_minimarket = filter_var(
-                    $id_minimarket,
+                $market = filter_var(
+                    $_POST['id_minimarket'] ?? '',
                     FILTER_VALIDATE_INT
                 );
 
-                if (!$id_minimarket) {
-                    $mensaje = "Debes seleccionar un minimarket.";
-                } else {
-                    $sql = "SELECT id_minimarket FROM minimarkets
-                            WHERE id_minimarket = ? AND actividad = 1";
-
-                    $stmt = $conexion->prepare($sql);
-                    $stmt->bind_param("i", $id_minimarket);
-                    $stmt->execute();
-
-                    $existe = $stmt->get_result()->num_rows > 0;
-                    $stmt->close();
-
-                    if (!$existe) {
-                        $mensaje = "El minimarket seleccionado no está disponible.";
-                    }
+                if (!$market || $market < 1) {
+                    throw new DomainException('Selecciona un minimarket.');
                 }
 
-            } else {
-                $id_minimarket = null;
+                $stmt = $conexion->prepare(
+                    'SELECT id_minimarket
+                     FROM minimarkets
+                     WHERE id_minimarket = ?
+                     AND actividad = 1
+                     FOR UPDATE'
+                );
+
+                $stmt->bind_param('i', $market);
+                $stmt->execute();
+
+                if (!$stmt->get_result()->num_rows) {
+                    throw new DomainException('Minimarket no disponible.');
+                }
+
+                $stmt->close();
             }
+        }
 
-            // Evitar dejar el sistema sin administradores activos
-            if ($mensaje === "" &&
-                $usuario["rol"] === "admin" &&
-                $rol !== "admin" &&
-                $usuario["activo"] == 1) {
+        // Actualizar los datos del usuario
+        $stmt = $conexion->prepare(
+            'UPDATE usuarios
+             SET nombre = ?,
+                 gmail = ?,
+                 rol = ?,
+                 id_minimarket = ?
+             WHERE id_usuario = ?'
+        );
 
-                $sql = "SELECT COUNT(*) AS total
-                        FROM usuarios
-                        WHERE rol = 'admin' AND activo = 1";
+        $stmt->bind_param('sssii', $nombre, $gmail, $rol, $market, $id);
+        $stmt->execute();
+        $stmt->close();
 
-                $resultadoAdmin = $conexion->query($sql);
-                $totalAdmin = $resultadoAdmin->fetch_assoc()["total"];
+        // Confirmar los cambios
+        $conexion->commit();
 
-                if ($totalAdmin <= 1) {
-                    $mensaje = "No puedes quitar el rol al último administrador activo.";
-                }
-            }
+        usuarios_volver('Usuario actualizado.');
 
-            if ($mensaje === "") {
+    } catch (Throwable $ex) {
 
-                if ($nueva_clave !== "") {
+        // Revertir los cambios en caso de error
+        $conexion->rollback();
 
-                    $hash = password_hash(
-                        $nueva_clave,
-                        PASSWORD_DEFAULT
-                    );
+        $mensaje = $ex instanceof DomainException
+            ? $ex->getMessage()
+            : (
+                $ex->getCode() === 1062
+                    ? 'El correo ya está registrado.'
+                    : 'No se pudo actualizar la cuenta.'
+            );
 
-                    $sql = "UPDATE usuarios
-                            SET nombre = ?, rut = ?, gmail = ?,
-                                contrasena = ?, rol = ?, id_minimarket = ?
-                            WHERE id_usuario = ?";
-
-                    $stmt = $conexion->prepare($sql);
-                    $stmt->bind_param(
-                        "sssssii",
-                        $nombre,
-                        $rut,
-                        $gmail,
-                        $hash,
-                        $rol,
-                        $id_minimarket,
-                        $id
-                    );
-
-                } else {
-
-                    $sql = "UPDATE usuarios
-                            SET nombre = ?, gmail = ?,
-                                rol = ?, id_minimarket = ?
-                            WHERE id_usuario = ?";
-
-                    $stmt = $conexion->prepare($sql);
-
-                    $stmt->bind_param(
-                        "sssii",
-                        $nombre,
-                        $gmail,
-                        $rol,
-                        $id_minimarket,
-                        $id
-                    );
-                }
-
-                if ($stmt->execute()) {
-                    $stmt->close();
-
-                    header("Location: usuarios_admin.php?actualizado=1");
-                    exit;
-
-                } else {
-                    $mensaje = "Error al actualizar el usuario.";
-                    $stmt->close();
-                }
-            }
+        if (!($ex instanceof DomainException)) {
+            error_log($ex->getMessage());
         }
     }
 }
+
+// Obtener los minimarkets registrados
+$minimarkets = $conexion->query(
+    'SELECT id_minimarket, nombre, actividad
+     FROM minimarkets
+     ORDER BY nombre'
+)->fetch_all(MYSQLI_ASSOC);
+
+// Determinar si el usuario puede recibir una asignación
+$asignable = $usuario['rol'] === 'cliente' &&
+             $usuario['id_minimarket'] === null;
+
 ?>
 
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
+
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Editar usuario - MiniAppKet</title>
-    <link rel="stylesheet" href="../css/admin.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Usuarios | MiniAppKet</title>
+
+    <link rel="stylesheet" href="../css/variables.css">
+    <link rel="stylesheet" href="../css/paneles.css">
+    <link rel="stylesheet" href="../css/usuarios-admin.css">
+
 </head>
 
 <body>
 
-<main class="contenido-admin">
+    <div class="panel-layout">
 
-    <h1>Editar usuario</h1>
+        <?php require __DIR__ . '/usuarios_sidebar.php'; ?>
 
-    <?php if ($mensaje !== ""): ?>
-        <p><?= htmlspecialchars($mensaje) ?></p>
-    <?php endif; ?>
+        <main class="panel-main">
 
-    <form method="POST">
+            <section class="panel-hero">
 
-        <label>Nombre</label>
-        <input type="text" name="nombre"
-               value="<?= htmlspecialchars($_POST["nombre"] ?? $usuario["nombre"]) ?>"
-               required>
+                <p class="panel-kicker">USUARIOS</p>
 
-        <label>RUT</label>
-        <input type="text"
-            value="<?= htmlspecialchars($usuario["rut"]) ?>"
-            readonly>
+                <h1>Editar usuario</h1>
 
-        <label>Correo electrónico</label>
-        <input type="email" name="gmail"
-               value="<?= htmlspecialchars($_POST["gmail"] ?? $usuario["gmail"]) ?>"
-               required>
+                <p>
+                    Actualiza los datos sin alterar la vinculación comercial existente.
+                </p>
 
-        <label>Rol</label>
-        <select name="rol" id="rol" required>
-            <?php
-            $rolActual = $_POST["rol"] ?? $usuario["rol"];
-            ?>
-            <option value="cliente" <?= $rolActual === "cliente" ? "selected" : "" ?>>
-                Cliente
-            </option>
+            </section>
 
-            <option value="trabajador" <?= $rolActual === "trabajador" ? "selected" : "" ?>>
-                Trabajador
-            </option>
+            <!-- Mensaje de error -->
 
-            <option value="repartidor" <?= $rolActual === "repartidor" ? "selected" : "" ?>>Repartidor</option>
-            <option value="admin" <?= $rolActual === "admin" ? "selected" : "" ?>>
-                Administrador
-            </option>
-        </select>
+            <?php if ($mensaje): ?>
 
-        <label>Minimarket asociado</label>
-        <select name="id_minimarket" id="id_minimarket">
-            <option value="">Sin asignar</option>
+                <p role="alert" class="ua-msg ua-error">
+                    <?= e($mensaje) ?>
+                </p>
 
-            <?php while ($m = $minimarkets->fetch_assoc()): ?>
-                <?php
-                $seleccionado = $_POST["id_minimarket"]
-                    ?? $usuario["id_minimarket"];
-                ?>
-                <option value="<?= $m["id_minimarket"] ?>"
-                    <?= (string)$seleccionado === (string)$m["id_minimarket"]
-                        ? "selected" : "" ?>>
-                    <?= htmlspecialchars($m["nombre"]) ?>
-                </option>
-            <?php endwhile; ?>
-        </select>
+            <?php endif; ?>
 
-        <label>Nueva contraseña</label>
-        <input type="password" name="contrasena"
-               placeholder="Dejar vacío para conservar la actual">
+            <!-- Formulario de edición del usuario -->
 
-        <button type="submit">Guardar cambios</button>
+            <form method="post" class="ua-edit">
 
-        <a href="usuarios_admin.php">Volver</a>
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="<?= e($_SESSION['csrf_token']) ?>"
+                >
 
-    </form>
+                <label>
+                    Nombre
 
-</main>
+                    <input
+                        name="nombre"
+                        maxlength="100"
+                        required
+                        value="<?= e($_POST['nombre'] ?? $usuario['nombre']) ?>"
+                    >
+                </label>
+
+                <label>
+                    RUT
+
+                    <input
+                        readonly
+                        value="<?= e($usuario['rut']) ?>"
+                    >
+                </label>
+
+                <label>
+                    Correo
+
+                    <input
+                        type="email"
+                        name="gmail"
+                        maxlength="150"
+                        required
+                        value="<?= e($_POST['gmail'] ?? $usuario['gmail']) ?>"
+                    >
+                </label>
+
+                <!-- Asignación de rol y minimarket -->
+
+                <?php if ($asignable): ?>
+
+                    <label>
+                        Rol
+
+                        <select name="rol">
+
+                            <?php foreach ([
+                                'cliente' => 'Cliente',
+                                'trabajador' => 'Trabajador',
+                                'repartidor' => 'Repartidor'
+                            ] as $k => $v): ?>
+
+                                <option
+                                    value="<?= e($k) ?>"
+                                    <?= ($_POST['rol'] ?? 'cliente') === $k ? 'selected' : '' ?>
+                                >
+                                    <?= e($v) ?>
+                                </option>
+
+                            <?php endforeach; ?>
+
+                        </select>
+                    </label>
+
+                    <label>
+                        Minimarket (solo para personal)
+
+                        <select name="id_minimarket">
+
+                            <option value="">Sin asignar</option>
+
+                            <?php foreach ($minimarkets as $m): ?>
+
+                                <?php if ($m['actividad']): ?>
+
+                                    <option
+                                        value="<?= (int) $m['id_minimarket'] ?>"
+                                        <?= (string) ($_POST['id_minimarket'] ?? '') === (string) $m['id_minimarket'] ? 'selected' : '' ?>
+                                    >
+                                        <?= e($m['nombre']) ?>
+                                    </option>
+
+                                <?php endif; ?>
+
+                            <?php endforeach; ?>
+
+                        </select>
+                    </label>
+
+                <?php else: ?>
+
+                    <!-- Mostrar la vinculación comercial existente -->
+
+                    <label>
+                        Rol
+
+                        <input
+                            readonly
+                            value="<?= e($usuario['rol'] === 'dueno' ? 'Dueño' : $usuario['rol']) ?>"
+                        >
+                    </label>
+
+                    <label>
+                        Minimarket
+
+                        <input
+                            readonly
+                            value="<?php
+
+                                $nombreMarket = 'Sin asignar';
+
+                                foreach ($minimarkets as $m) {
+
+                                    if ((int) $m['id_minimarket'] === (int) $usuario['id_minimarket']) {
+                                        $nombreMarket = $m['nombre'];
+                                    }
+                                }
+
+                                echo e($nombreMarket);
+
+                            ?>"
+                        >
+                    </label>
+
+                <?php endif; ?>
+
+                <!-- Cambio de contraseña para usuarios activos -->
+
+                <?php if ($usuario['activo']): ?>
+
+                    <p>
+                        <a href="../mi_cuenta.php?id=<?= (int) $id ?>">
+                            Cambiar contraseña
+                        </a>
+                    </p>
+
+                <?php endif; ?>
+
+                <button>Guardar cambios</button>
+
+                <a href="usuarios_admin.php">Volver</a>
+
+            </form>
+
+        </main>
+
+    </div>
 
 </body>
+
 </html>

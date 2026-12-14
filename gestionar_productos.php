@@ -1,278 +1,466 @@
 <?php
-session_start();
 
-if (
-    !isset($_SESSION["id_usuario"]) ||
-    !isset($_SESSION["rol"]) ||
-    $_SESSION["rol"] !== "trabajador"
-) {
-    header("Location: login.php");
-    exit;
+require __DIR__ . '/includes/productos_trabajador.php';
+
+// Consultar los productos del minimarket
+$stmt = $conexion->prepare(
+    'SELECT
+        id_producto,
+        nombre,
+        precio,
+        stock,
+        categoria,
+        imagen,
+        actividad
+    FROM productos
+    WHERE id_minimarket = ?
+    ORDER BY id_producto DESC'
+);
+
+$stmt->bind_param('i', $id_minimarket);
+$stmt->execute();
+
+$todos = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+$stmt->close();
+
+// Obtener los filtros de búsqueda
+$buscar = is_string($_GET['buscar'] ?? null)
+    ? trim($_GET['buscar'])
+    : '';
+
+$categoria = is_string($_GET['categoria'] ?? null)
+    ? $_GET['categoria']
+    : '';
+
+$estado = is_string($_GET['estado'] ?? null)
+    ? $_GET['estado']
+    : '';
+
+// Obtener y ordenar las categorías disponibles
+$categorias = array_unique(
+    array_filter(
+        array_column($todos, 'categoria')
+    )
+);
+
+sort($categorias);
+
+// Calcular los indicadores de productos
+$activos = count(
+    array_filter(
+        $todos,
+        fn($p) => (int) $p['actividad'] === 1
+    )
+);
+
+$bajos = count(
+    array_filter(
+        $todos,
+        fn($p) => (int) $p['actividad'] === 1 && $p['stock'] <= 5
+    )
+);
+
+// Filtrar los productos según los criterios seleccionados
+$filtrados = array_values(
+    array_filter($todos, function ($p) use ($buscar, $categoria, $estado) {
+
+        return (
+            $buscar === '' ||
+            mb_stripos($p['nombre'], $buscar) !== false
+        ) && (
+            $categoria === '' ||
+            $p['categoria'] === $categoria
+        ) && (
+            $estado === '' ||
+            (string) $p['actividad'] === $estado
+        );
+    })
+);
+
+// Calcular la paginación
+$total = count($filtrados);
+$paginas = max(1, (int) ceil($total / 15));
+
+$pagina = min(
+    $paginas,
+    max(
+        1,
+        (int) filter_input(INPUT_GET, 'pagina', FILTER_VALIDATE_INT)
+    )
+);
+
+// Obtener los productos correspondientes a la página actual
+$productos = array_slice(
+    $filtrados,
+    ($pagina - 1) * 15,
+    15
+);
+
+
+// Generar enlaces de paginación conservando los filtros
+function enlacePagina($n) {
+
+    global $buscar, $categoria, $estado;
+
+    return '?' . http_build_query([
+        'buscar' => $buscar,
+        'categoria' => $categoria,
+        'estado' => $estado,
+        'pagina' => $n
+    ]);
 }
 
-if (empty($_SESSION["csrf_token"])) {
-    $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
-}
-
-include("conexion.php");
-
-$id_minimarket = $_SESSION["id_minimarket"];
-$mensaje = "";
-
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
-
-    $nombre = trim($_POST["nombre"] ?? "");
-    $descripcion = trim($_POST["descripcion"] ?? "");
-    $precio = $_POST["precio"] ?? "";
-    $stock = $_POST["stock"] ?? "";
-    $categoria = trim($_POST["categoria"] ?? "");
-    $imagen = "";
-
-    if (
-        $nombre === "" ||
-        $precio === "" ||
-        $stock === "" ||
-        !is_numeric($precio) ||
-        !ctype_digit((string)$stock) ||
-        (float)$precio < 0 ||
-        (float)$precio != (int)$precio ||
-        (int)$stock < 0
-    ) {
-        $mensaje = "Revisa los datos: el nombre, el precio y el stock son obligatorios.";
-    } else {
-
-        if (
-            isset($_FILES["imagen"]) &&
-            $_FILES["imagen"]["error"] !== UPLOAD_ERR_NO_FILE
-        ) {
-            if ($_FILES["imagen"]["error"] !== UPLOAD_ERR_OK) {
-                $mensaje = "No se pudo subir la imagen.";
-            } elseif ($_FILES["imagen"]["size"] > 3 * 1024 * 1024) {
-                $mensaje = "La imagen no puede superar los 3 MB.";
-            } else {
-                $tipo = mime_content_type($_FILES["imagen"]["tmp_name"]);
-                $tipos_permitidos = [
-                    "image/jpeg" => "jpg",
-                    "image/png" => "png",
-                    "image/webp" => "webp"
-                ];
-
-                if (
-                    !isset($tipos_permitidos[$tipo]) ||
-                    getimagesize($_FILES["imagen"]["tmp_name"]) === false
-                ) {
-                    $mensaje = "Utiliza una imagen JPG, PNG o WEBP válida.";
-                } else {
-                    $carpeta = __DIR__ . "/img/productos/";
-
-                    if (!is_dir($carpeta)) {
-                        $mensaje = "No se encontró la carpeta img/productos/.";
-                    } else {
-                        $nombre_archivo = bin2hex(random_bytes(16))
-                            . "." . $tipos_permitidos[$tipo];
-
-                        if (
-                            move_uploaded_file(
-                                $_FILES["imagen"]["tmp_name"],
-                                $carpeta . $nombre_archivo
-                            )
-                        ) {
-                            $imagen = "img/productos/" . $nombre_archivo;
-                        } else {
-                            $mensaje = "No se pudo guardar la imagen.";
-                        }
-                    }
-                }
-            }
-        }
-
-        if ($mensaje === "") {
-            $sql = "INSERT INTO productos
-                    (id_minimarket, nombre, descripcion, precio, stock, categoria, imagen)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)";
-
-            $stmt = $conexion->prepare($sql);
-            $precio_entero = (int)$precio;
-            $stock_entero = (int)$stock;
-
-            $stmt->bind_param(
-                "issiiss",
-                $id_minimarket,
-                $nombre,
-                $descripcion,
-                $precio_entero,
-                $stock_entero,
-                $categoria,
-                $imagen
-            );
-
-            if ($stmt->execute()) {
-                $mensaje = "¡Producto registrado correctamente!";
-            } else {
-                  $mensaje = "Error al registrar el producto: " . $stmt->error;
-            }
-
-            $stmt->close();
-        }
-    }
-}
-
-$sql_productos = "SELECT id_producto, nombre, descripcion,
-                         precio, stock, categoria, imagen, actividad
-                  FROM productos
-                  WHERE id_minimarket = ?
-                  ORDER BY id_producto DESC";
-
-$stmt_productos = $conexion->prepare($sql_productos);
-$stmt_productos->bind_param("i", $id_minimarket);
-$stmt_productos->execute();
-$productos = $stmt_productos->get_result();
 ?>
 
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
+
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gestionar productos | MiniAppKet</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Gestión de productos | MiniAppKet</title>
+
+    <link rel="icon" href="assets/img/identidad/favicon.svg">
+
+    <link rel="stylesheet" href="css/variables.css">
+    <link rel="stylesheet" href="css/paneles.css">
     <link rel="stylesheet" href="css/gestionar_productos.css">
+    <link rel="stylesheet" href="css/notificaciones.css">
+
 </head>
+
 <body>
 
-<header class="encabezado">
-    <a href="panel_trabajador.php">← Volver al panel</a>
-    <h1>Gestión de productos</h1>
-    <a href="cerrar_sesion.php">Cerrar sesión</a>
-</header>
+    <div class="panel-layout">
 
-<main class="contenedor">
-    <section class="formulario-producto">
-        <h2>Agregar un producto</h2>
+        <?php
 
-        <?php if ($mensaje !== ""): ?>
-            <p class="mensaje">
-                <?php echo htmlspecialchars($mensaje); ?>
-            </p>
-        <?php endif; ?>
+        $seccion = 'productos';
 
-        <form method="POST" enctype="multipart/form-data">
-            <label for="nombre">Nombre del producto</label>
-            <input type="text" id="nombre" name="nombre" maxlength="150" required>
+        require __DIR__ . '/includes/sidebar_trabajador.php';
 
-            <label for="descripcion">Descripción</label>
-            <textarea id="descripcion" name="descripcion"></textarea>
+        ?>
 
-            <label for="precio">Precio (CLP)</label>
-            <input type="number" id="precio" name="precio" min="0" step="1" required>
+        <main class="panel-main">
 
-            <label for="stock">Stock disponible</label>
-            <input type="number" id="stock" name="stock" min="0" step="1" required>
+            <!-- Encabezado del panel -->
+            <header class="panel-top">
 
-            <label for="categoria">Categoría</label>
-            <select id="categoria" name="categoria">
-                <option value="">Selecciona una categoría</option>
-                <option value="Bebidas">Bebidas</option>
-                <option value="Lácteos">Lácteos</option>
-                <option value="Verduras">Verduras</option>
-                <option value="Snacks">Snacks</option>
-                <option value="Abarrotes">Abarrotes</option>
-                <option value="Limpieza">Limpieza</option>
-                <option value="Otros">Otros</option>
-            </select>
+                <span>Mi minimarket / Productos</span>
 
-            <label for="imagen">Imagen del producto (opcional)</label>
-            <input
-                type="file"
-                id="imagen"
-                name="imagen"
-                accept=".jpg,.jpeg,.png,.webp"
-            >
+                <strong><?= e($tienda['nombre']) ?></strong>
 
-            <button type="submit">Registrar producto</button>
-        </form>
-    </section>
+            </header>
 
-    <section class="lista-productos">
-        <h2>Productos registrados</h2>
+            <?php mostrarNotificaciones(); ?>
 
-        <?php if ($productos->num_rows > 0): ?>
-            <div class="productos-grid">
+            <!-- Título y acceso al registro de productos -->
+            <div class="gestion-titulo">
 
-                <?php while ($producto = $productos->fetch_assoc()): ?>
-                    <article class="producto-card">
+                <div>
 
-                        <?php if (!empty($producto["imagen"])): ?>
-                            <img
-                                src="<?php echo htmlspecialchars($producto["imagen"]); ?>"
-                                alt="<?php echo htmlspecialchars($producto["nombre"]); ?>"
-                            >
-                        <?php endif; ?>
+                    <h1>Gestión de productos</h1>
 
-                        <h3><?php echo htmlspecialchars($producto["nombre"]); ?></h3>
+                    <p>Administra el catálogo de tu minimarket.</p>
 
-                        <p>
-                            Precio:
-                            $<?php echo number_format($producto["precio"], 0, ",", "."); ?>
-                        </p>
+                </div>
 
-                        <p>Stock: <?php echo (int)$producto["stock"]; ?></p>
-
-                        <p>
-                            Categoría:
-                            <?php echo htmlspecialchars($producto["categoria"] ?? "Sin categoría"); ?>
-                        </p>
-
-                        <p>
-                            Estado:
-                            <?php if ((int)$producto["actividad"] === 1): ?>
-                                <strong>Activo</strong>
-                            <?php else: ?>
-                                <strong>Desactivado</strong>
-                            <?php endif; ?>
-                        </p>
-
-                        <a href="editar_producto.php?id=<?php echo (int)$producto["id_producto"]; ?>">
-                            Editar producto
-                        </a>
-
-                        <form method="POST" action="cambiar_estado_producto.php">
-
-                            <input
-                                type="hidden"
-                                name="csrf_token"
-                                value="<?php echo htmlspecialchars($_SESSION["csrf_token"]); ?>"
-                            >
-
-                            <input
-                                type="hidden"
-                                name="id_producto"
-                                value="<?php echo (int)$producto["id_producto"]; ?>"
-                            >
-
-                            <input
-                                type="hidden"
-                                name="actividad"
-                                value="<?php echo (int)$producto["actividad"] === 1 ? 0 : 1; ?>"
-                            >
-
-                            <button type="submit">
-                                <?php echo (int)$producto["actividad"] === 1
-                                    ? "Desactivar"
-                                    : "Reactivar"; ?>
-                            </button>
-
-                        </form>
-
-                    </article>
-                <?php endwhile; ?>
+                <a class="btn" href="nuevo_producto.php">
+                    + Nuevo producto
+                </a>
 
             </div>
-        <?php else: ?>
-            <p>Aún no hay productos registrados en este minimarket.</p>
-        <?php endif; ?>
-    </section>
-</main>
+
+            <!-- Indicadores generales -->
+            <div class="gestion-indicadores">
+
+                <?php foreach ([
+                    'Total productos' => count($todos),
+                    'Activos' => $activos,
+                    'Inactivos' => count($todos) - $activos,
+                    'Stock bajo o agotado' => $bajos
+                ] as $titulo => $valor): ?>
+
+                    <article>
+
+                        <span><?= e($titulo) ?></span>
+
+                        <strong><?= $valor ?></strong>
+
+                    </article>
+
+                <?php endforeach; ?>
+
+            </div>
+
+            <section class="lista-productos">
+
+                <!-- Formulario de filtros -->
+                <form class="filtros" method="GET">
+
+                    <label>
+                        Buscar
+
+                        <input
+                            name="buscar"
+                            value="<?= e($buscar) ?>"
+                            placeholder="Nombre del producto"
+                        >
+                    </label>
+
+                    <label>
+                        Categoría
+
+                        <select name="categoria">
+
+                            <option value="">Todas</option>
+
+                            <?php foreach ($categorias as $cat): ?>
+
+                                <option
+                                    value="<?= e($cat) ?>"
+                                    <?= $cat === $categoria ? 'selected' : '' ?>
+                                >
+                                    <?= e($cat) ?>
+                                </option>
+
+                            <?php endforeach; ?>
+
+                        </select>
+                    </label>
+
+                    <label>
+                        Estado
+
+                        <select name="estado">
+
+                            <option value="">Todos</option>
+
+                            <option
+                                value="1"
+                                <?= $estado === '1' ? 'selected' : '' ?>
+                            >
+                                Activos
+                            </option>
+
+                            <option
+                                value="0"
+                                <?= $estado === '0' ? 'selected' : '' ?>
+                            >
+                                Inactivos
+                            </option>
+
+                        </select>
+                    </label>
+
+                    <button>Filtrar</button>
+
+                    <a
+                        class="btn secundario"
+                        href="gestionar_productos.php"
+                    >
+                        Limpiar
+                    </a>
+
+                </form>
+
+                <!-- Tabla de productos -->
+                <div class="tabla-productos">
+
+                    <table>
+
+                        <thead>
+
+                            <tr>
+                                <th>Producto</th>
+                                <th>Precio</th>
+                                <th>Stock</th>
+                                <th>Estado</th>
+                                <th>Acciones</th>
+                            </tr>
+
+                        </thead>
+
+                        <tbody>
+
+                            <?php foreach ($productos as $producto): ?>
+
+                                <?php
+                                $activo = (int) $producto['actividad'] === 1;
+                                ?>
+
+                                <tr>
+
+                                    <!-- Identificación del producto -->
+                                    <td>
+
+                                        <div class="producto-identidad">
+
+                                            <?php if ($producto['imagen']): ?>
+
+                                                <img
+                                                    src="<?= e($producto['imagen']) ?>"
+                                                    alt=""
+                                                    loading="lazy"
+                                                >
+
+                                            <?php endif; ?>
+
+                                            <div>
+
+                                                <strong>
+                                                    <?= e($producto['nombre']) ?>
+                                                </strong>
+
+                                                <small>
+                                                    <?= e($producto['categoria'] ?: 'Sin categoría') ?>
+                                                </small>
+
+                                            </div>
+
+                                        </div>
+
+                                    </td>
+
+                                    <!-- Precio del producto -->
+                                    <td>
+                                        $<?= number_format(
+                                            $producto['precio'],
+                                            0,
+                                            ',',
+                                            '.'
+                                        ) ?>
+                                    </td>
+
+                                    <!-- Stock disponible -->
+                                    <td class="<?= $producto['stock'] == 0
+                                        ? 'agotado'
+                                        : ($producto['stock'] <= 5 ? 'bajo' : '') ?>">
+
+                                        <?= (int) $producto['stock'] ?><?= $producto['stock'] == 0
+                                            ? ' · Agotado'
+                                            : ($producto['stock'] <= 5 ? ' · Bajo' : '') ?>
+
+                                    </td>
+
+                                    <!-- Estado del producto -->
+                                    <td class="<?= $activo ? 'activo' : 'inactivo' ?>">
+
+                                        <?= $activo ? 'Activo' : 'Inactivo' ?>
+
+                                    </td>
+
+                                    <!-- Acciones disponibles -->
+                                    <td>
+
+                                        <div class="acciones">
+
+                                            <a
+                                                class="btn secundario"
+                                                href="editar_producto.php?id=<?= (int) $producto['id_producto'] ?>"
+                                            >
+                                                Editar
+                                            </a>
+
+                                            <form
+                                                method="POST"
+                                                action="cambiar_estado_producto.php"
+                                                data-confirmar="<?= $activo
+                                                    ? '¿Desactivar este producto?'
+                                                    : '¿Reactivar este producto?' ?>"
+                                            >
+
+                                                <input
+                                                    type="hidden"
+                                                    name="csrf_token"
+                                                    value="<?= e($_SESSION['csrf_token']) ?>"
+                                                >
+
+                                                <input
+                                                    type="hidden"
+                                                    name="id_producto"
+                                                    value="<?= (int) $producto['id_producto'] ?>"
+                                                >
+
+                                                <input
+                                                    type="hidden"
+                                                    name="actividad"
+                                                    value="<?= $activo ? 0 : 1 ?>"
+                                                >
+
+                                                <button class="secundario">
+                                                    <?= $activo
+                                                        ? 'Desactivar'
+                                                        : 'Reactivar' ?>
+                                                </button>
+
+                                            </form>
+
+                                        </div>
+
+                                    </td>
+
+                                </tr>
+
+                            <?php endforeach; ?>
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+                <!-- Mensaje cuando no existen resultados -->
+                <?php if (!$productos): ?>
+
+                    <p>No se encontraron productos.</p>
+
+                <?php endif; ?>
+
+                <!-- Navegación entre páginas -->
+                <div class="paginacion">
+
+                    <span>
+                        <?= $total ?> productos ·
+                        Página <?= $pagina ?> de <?= $paginas ?>
+                    </span>
+
+                    <?php if ($pagina > 1): ?>
+
+                        <a
+                            class="btn secundario"
+                            href="<?= e(enlacePagina($pagina - 1)) ?>"
+                        >
+                            Anterior
+                        </a>
+
+                    <?php endif; ?>
+
+                    <?php if ($pagina < $paginas): ?>
+
+                        <a
+                            class="btn secundario"
+                            href="<?= e(enlacePagina($pagina + 1)) ?>"
+                        >
+                            Siguiente
+                        </a>
+
+                    <?php endif; ?>
+
+                </div>
+
+            </section>
+
+        </main>
+
+    </div>
+
+    <script src="js/notificaciones.js"></script>
+    <script src="js/gestion-productos.js"></script>
 
 </body>
+
 </html>
-```

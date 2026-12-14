@@ -1,34 +1,35 @@
-
 <?php
-session_start();
 
-if (!isset($_SESSION["id_usuario"]) || $_SESSION["rol"] !== "admin") {
-    header("Location: login.php");
-    exit;
-}
+require __DIR__ . "/usuarios_seguridad.php";
 
-// Generar token de seguridad CSRF
-if (empty($_SESSION["csrf_token"])) {
-    $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
-}
-
-require_once __DIR__ . "/../conexion.php";
-
+// Obtener y validar los filtros seleccionados
 $filtro = $_GET['rol'] ?? 'todos';
 $estado = $_GET['estado'] ?? 'todos';
-$estadosPermitidos = ['todos', 'activos', 'inactivos'];
+
+$estadosPermitidos = [
+    'todos',
+    'activos',
+    'inactivos'
+];
 
 if (!in_array($estado, $estadosPermitidos, true)) {
     $estado = 'todos';
 }
 
-$rolesPermitidos = ['todos', 'cliente', 'trabajador', 'repartidor', 'admin'];
+$rolesPermitidos = [
+    'todos',
+    'cliente',
+    'trabajador',
+    'repartidor',
+    'dueno',
+    'admin'
+];
 
 if (!in_array($filtro, $rolesPermitidos, true)) {
     $filtro = 'todos';
 }
 
-
+// Consulta base de usuarios y minimarkets asociados
 $sql = "SELECT
             u.id_usuario,
             u.nombre,
@@ -42,7 +43,7 @@ $sql = "SELECT
         LEFT JOIN minimarkets m
             ON u.id_minimarket = m.id_minimarket";
 
-// Preparar filtros
+// Preparar los filtros de búsqueda
 $condiciones = [];
 $parametros = [];
 $tipos = "";
@@ -56,20 +57,43 @@ if ($filtro !== 'todos') {
 
 // Filtrar por estado
 if ($estado === 'activos') {
+
     $condiciones[] = "u.activo = 1";
 
 } elseif ($estado === 'inactivos') {
+
     $condiciones[] = "u.activo = 0";
 }
 
-// Agregar condiciones
+// Buscar por nombre, correo, RUT o minimarket
+$buscar = is_string($_GET['buscar'] ?? null)
+    ? trim($_GET['buscar'])
+    : '';
+
+if ($buscar !== '') {
+
+    $condiciones[] = "(
+        u.nombre LIKE ?
+        OR u.gmail LIKE ?
+        OR u.rut LIKE ?
+        OR m.nombre LIKE ?
+    )";
+
+    $patron = '%' . $buscar . '%';
+
+    array_push($parametros, $patron, $patron, $patron, $patron);
+
+    $tipos .= 'ssss';
+}
+
+// Agregar las condiciones a la consulta
 if (!empty($condiciones)) {
     $sql .= " WHERE " . implode(" AND ", $condiciones);
 }
 
 $sql .= " ORDER BY u.id_usuario DESC";
 
-// Ejecutar consulta
+// Preparar y ejecutar la consulta
 $stmt = $conexion->prepare($sql);
 
 if (!$stmt) {
@@ -84,156 +108,307 @@ if (!$stmt->execute()) {
     die("Error al ejecutar la consulta: " . $stmt->error);
 }
 
-$resultado = $stmt->get_result();
+$filas = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+// Configurar la paginación
+$paginas = max(1, (int) ceil(count($filas) / 15));
+
+$pagina = min(
+    $paginas,
+    max(1, (int) ($_GET['pagina'] ?? 1))
+);
+
+// Nombres de los roles para su presentación
+$roles = [
+    'todos' => 'Todos',
+    'cliente' => 'Cliente',
+    'trabajador' => 'Trabajador',
+    'repartidor' => 'Repartidor',
+    'dueno' => 'Dueño',
+    'admin' => 'Administrador'
+];
+
+// Recuperar el mensaje de la operación anterior
+$mensaje = $_SESSION['usuarios_mensaje'] ?? null;
+
+unset($_SESSION['usuarios_mensaje']);
+
+// Obtener las estadísticas generales de usuarios
+$totales = $conexion->query(
+    "SELECT
+        COUNT(*) total,
+        COALESCE(SUM(activo = 1), 0) activos,
+        COALESCE(SUM(rol = 'dueno'), 0) duenos
+     FROM usuarios"
+)->fetch_assoc();
+
 ?>
 
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
+
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="../css/admin.css">
-    <title>Usuarios registrados - MiniAppKet</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Usuarios | MiniAppKet</title>
+
+    <link rel="stylesheet" href="../css/variables.css">
+    <link rel="stylesheet" href="../css/paneles.css">
+    <link rel="stylesheet" href="../css/usuarios-admin.css">
+
 </head>
 
 <body>
-<div class="panel-admin">
 
-    <nav class="navbar-admin">
-        <h2>MiniAppKet Admin</h2>
+    <div class="panel-layout">
 
-        <a href="admin.php">Inicio</a>
-        <a href="solicitudes_minimarket.php">Solicitudes</a>
-        <a href="minimarkets_admin.php">Minimarkets registrados</a>
-        <a href="usuarios_admin.php">Usuarios</a>
-        <a href="../cerrar_sesion.php" class="logout-admin">
-            Cerrar sesión
-        </a>
-    </nav>
+        <?php require __DIR__ . '/usuarios_sidebar.php'; ?>
 
-    <main class="contenido-admin">
-        <div class="filtros-usuarios">
-            <a href="usuarios_admin.php?rol=todos"
-            class="<?= $filtro === 'todos' ? 'filtro-activo' : '' ?>">
-                Todos
-            </a>
+        <main class="panel-main">
 
-            <a href="usuarios_admin.php?rol=cliente"
-            class="<?= $filtro === 'cliente' ? 'filtro-activo' : '' ?>">
-                Clientes
-            </a>
+            <section class="panel-hero">
 
-            <a href="usuarios_admin.php?rol=trabajador"
-            class="<?= $filtro === 'trabajador' ? 'filtro-activo' : '' ?>">
-                Trabajadores
-            </a>
+                <p class="panel-kicker">ADMINISTRACIÓN GENERAL</p>
 
-            <a href="usuarios_admin.php?rol=repartidor" class="<?= $filtro === 'repartidor' ? 'filtro-activo' : '' ?>">Repartidores</a>
-            <a href="usuarios_admin.php?rol=admin"
-            class="<?= $filtro === 'admin' ? 'filtro-activo' : '' ?>">
-                Administradores
-            </a>
-        </div>
-        <div class="filtros-usuarios">
+                <h1>Usuarios registrados</h1>
 
-            <a href="usuarios_admin.php?rol=<?= urlencode($filtro) ?>&estado=todos"
-            class="<?= $estado === 'todos' ? 'filtro-activo' : '' ?>">
-                Todos
-            </a>
+                <p>Supervisa las cuentas de MiniAppKet.</p>
 
-            <a href="usuarios_admin.php?rol=<?= urlencode($filtro) ?>&estado=activos"
-            class="<?= $estado === 'activos' ? 'filtro-activo' : '' ?>">
-                Activos
-            </a>
+            </section>
 
-            <a href="usuarios_admin.php?rol=<?= urlencode($filtro) ?>&estado=inactivos"
-            class="<?= $estado === 'inactivos' ? 'filtro-activo' : '' ?>">
-                Inactivos
-            </a>
+            <!-- Mensajes de las operaciones -->
 
-        </div>
+            <?php if ($mensaje): ?>
 
-<div class="tabla-usuarios">
-    <table>
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Nombre</th>
-                <th>RUT</th>
-                <th>Correo electrónico</th>
-                <th>Rol</th>
-                <th>Minimarket</th>
-                <th>Estado</th>
-                <th>Acciones</th>
-            </tr>
-        </thead>
+                <p
+                    role="status"
+                    class="ua-msg <?= $mensaje[1] ? 'ua-error' : '' ?>"
+                >
+                    <?= e($mensaje[0]) ?>
+                </p>
 
-        <tbody>
-            <?php while ($usuario = mysqli_fetch_assoc($resultado)) { ?>
-                <tr>
-                    <td><?= htmlspecialchars($usuario['id_usuario']) ?></td>
+            <?php endif; ?>
 
-                    <td><?= htmlspecialchars($usuario['nombre']) ?></td>
+            <!-- Estadísticas generales -->
 
-                    <td><?= htmlspecialchars($usuario['rut']) ?></td>
+            <div class="ua-stats">
 
-                    <td><?= htmlspecialchars($usuario['gmail']) ?></td>
+                <?php foreach ([
+                    'total' => 'Usuarios',
+                    'activos' => 'Activos',
+                    'duenos' => 'Dueños'
+                ] as $k => $v): ?>
 
-                    <td><?= htmlspecialchars($usuario['rol']) ?></td>
+                    <div>
 
-                    <td>
-                        <?= htmlspecialchars($usuario['nombre_minimarket'] ?? '—') ?>
-                    </td>
+                        <span><?= e($v) ?></span>
 
-                    <td>
-                        <?php if ($usuario['activo'] == 1) { ?>
-                            <span class="estado activo">Activo</span>
-                        <?php } else { ?>
-                            <span class="estado inactivo">Inactivo</span>
-                        <?php } ?>
-                    </td>
+                        <strong><?= e($totales[$k]) ?></strong>
 
-                    <td class="acciones-usuario">
+                    </div>
 
-                        <a href="editar_usuario.php?id=<?= (int)$usuario['id_usuario'] ?>"
-                           class="btn-editar">
-                            Editar
+                <?php endforeach; ?>
+
+            </div>
+
+            <!-- Filtros de búsqueda -->
+
+            <form class="ua-filtros" method="get">
+
+                <label>
+                    Buscar
+
+                    <input
+                        name="buscar"
+                        value="<?= e($buscar) ?>"
+                        placeholder="Nombre, RUT, correo o comercio"
+                    >
+                </label>
+
+                <label>
+                    Rol
+
+                    <select name="rol">
+
+                        <?php foreach ($roles as $k => $v): ?>
+
+                            <option
+                                value="<?= e($k) ?>"
+                                <?= $filtro === $k ? 'selected' : '' ?>
+                            >
+                                <?= e($v) ?>
+                            </option>
+
+                        <?php endforeach; ?>
+
+                    </select>
+                </label>
+
+                <label>
+                    Estado
+
+                    <select name="estado">
+
+                        <?php foreach ($estadosPermitidos as $v): ?>
+
+                            <option <?= $estado === $v ? 'selected' : '' ?>><?= e($v) ?></option>
+
+                        <?php endforeach; ?>
+
+                    </select>
+                </label>
+
+                <button>Filtrar</button>
+
+                <a href="usuarios_admin.php">Limpiar</a>
+
+            </form>
+
+            <!-- Listado de usuarios registrados -->
+
+            <div class="ua-tabla">
+
+                <table>
+
+                    <thead>
+
+                        <tr>
+                            <th>Usuario</th>
+                            <th>RUT</th>
+                            <th>Rol</th>
+                            <th>Minimarket</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        <?php foreach (array_slice($filas, ($pagina - 1) * 15, 15) as $u): ?>
+
+                            <tr>
+
+                                <td>
+
+                                    <strong><?= e($u['nombre']) ?></strong>
+
+                                    <small><?= e($u['gmail']) ?></small>
+
+                                </td>
+
+                                <td><?= e($u['rut']) ?></td>
+
+                                <td><?= e($roles[$u['rol']] ?? $u['rol']) ?></td>
+
+                                <td><?= e($u['nombre_minimarket'] ?? '—') ?></td>
+
+                                <td><?= $u['activo'] ? 'Activo' : 'Inactivo' ?></td>
+
+                                <td>
+
+                                    <a
+                                        class="ua-btn"
+                                        href="editar_usuario.php?id=<?= (int) $u['id_usuario'] ?>"
+                                    >
+                                        Editar
+                                    </a>
+
+                                    <!-- Cambio de estado de la cuenta -->
+
+                                    <?php if (
+                                        (int) $u['id_usuario'] !== $id_admin &&
+                                        $u['rol'] !== 'dueno'
+                                    ): ?>
+
+                                        <form
+                                            method="post"
+                                            action="eliminar_usuario.php"
+                                            onsubmit="return confirm('¿Confirmar cambio de estado?')"
+                                        >
+
+                                            <input
+                                                type="hidden"
+                                                name="id"
+                                                value="<?= (int) $u['id_usuario'] ?>"
+                                            >
+
+                                            <input
+                                                type="hidden"
+                                                name="csrf_token"
+                                                value="<?= e($_SESSION['csrf_token']) ?>"
+                                            >
+
+                                            <button class="ua-sec">
+                                                <?= $u['activo'] ? 'Desactivar' : 'Reactivar' ?>
+                                            </button>
+
+                                        </form>
+
+                                    <?php endif; ?>
+
+                                </td>
+
+                            </tr>
+
+                        <?php endforeach; ?>
+
+                        <?php if (!$filas): ?>
+
+                            <tr>
+                                <td colspan="6">No se encontraron usuarios.</td>
+                            </tr>
+
+                        <?php endif; ?>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            <!-- Cantidad de resultados y página actual -->
+
+            <p>
+                <?= count($filas) ?> resultados
+                · Página <?= $pagina ?> de <?= $paginas ?>
+            </p>
+
+            <!-- Paginación del listado -->
+
+            <div class="ua-pages">
+
+                <?php foreach ([
+                    $pagina - 1 => 'Anterior',
+                    $pagina + 1 => 'Siguiente'
+                ] as $n => $texto): ?>
+
+                    <?php if ($n >= 1 && $n <= $paginas): ?>
+
+                        <a
+                            class="ua-btn"
+                            href="?<?= e(http_build_query([
+                                'rol' => $filtro,
+                                'estado' => $estado,
+                                'buscar' => $buscar,
+                                'pagina' => $n
+                            ])) ?>"
+                        >
+                            <?= e($texto) ?>
                         </a>
 
-                        <form action="eliminar_usuario.php"
-                              method="POST"
-                              onsubmit="return confirm('¿Estás seguro de que deseas <?= $usuario['activo'] == 1 ? 'desactivar' : 'reactivar' ?> esta cuenta?');">
+                    <?php endif; ?>
 
-                            <input type="hidden"
-                                   name="id"
-                                   value="<?= (int)$usuario['id_usuario'] ?>">
+                <?php endforeach; ?>
 
-                            <input type="hidden"
-                                   name="csrf_token"
-                                   value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+            </div>
 
-                            <button
-                                type="submit"
-                                class="<?= $usuario['activo'] == 1 ? 'btn-desactivar' : 'btn-activar' ?>">
-                                <?= $usuario['activo'] == 1 ? 'Desactivar' : 'Reactivar' ?>
-                            </button>
+        </main>
 
-                        </form>
+    </div>
 
-                    </td>
-                </tr>
-            <?php } ?>
-        </tbody>
-    </table>
-</div>
-
-
-    </main>
-</div>
 </body>
-</html>
 
-<?php
-$resultado->free();
-$stmt->close();
-?>
+</html>

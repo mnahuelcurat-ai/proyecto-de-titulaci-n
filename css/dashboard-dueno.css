@@ -1,0 +1,13 @@
+/* Indicadores del propietario */
+.dueno-nota { color: var(--mk-muted); font-size: 14px; }
+.dueno-kpi { border-top: 3px solid var(--mk-orange); }
+.dueno-kpi strong { overflow-wrap: anywhere; font-size: clamp(20px, 2.3vw, 30px); }
+.dueno-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; }
+.dueno-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.dueno-bar { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.dueno-bar span { font-size: 11px; overflow-wrap: anywhere; text-align: center; min-height: 34px; }
+.dueno-track { height: 140px; width: 65%; background: var(--mk-bg); display: flex; align-items: flex-end; }
+.dueno-track div { background: var(--mk-orange); width: 100%; }
+.dueno-bar small { color: var(--mk-muted); }
+@media (max-width: 1100px) { .dueno-grid { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .dueno-chart { gap: 3px; } .dueno-bar span { font-size: 10px; } }

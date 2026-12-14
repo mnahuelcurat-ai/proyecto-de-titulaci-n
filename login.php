@@ -36,6 +36,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $destino = 'index.php';
 
                     if ($usuario['rol']==='admin') $destino='admin/admin.php';
+                    elseif ($usuario['rol']==='dueno') {
+                        $_SESSION['id_minimarket']=$usuario['id_minimarket'];
+                        $destino='panel_dueno.php';
+                    }
                     elseif (in_array($usuario['rol'],['trabajador','repartidor'],true)) {
                         $_SESSION['id_minimarket']=$usuario['id_minimarket'];
                         $destino=$usuario['rol']==='repartidor'?'panel_repartidor.php':'panel_trabajador.php';

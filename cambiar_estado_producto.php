@@ -1,17 +1,5 @@
-
 <?php
-session_start();
-
-if (
-    !isset($_SESSION["id_usuario"]) ||
-    !isset($_SESSION["rol"]) ||
-    $_SESSION["rol"] !== "trabajador" ||
-    !isset($_SESSION["id_minimarket"])
-) {
-    header("Location: login.php");
-    exit;
-}
-
+require __DIR__ . "/includes/productos_trabajador.php";
 // Comprobar que la solicitud sea POST
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     header("Location: gestionar_productos.php");
@@ -20,18 +8,18 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 
 // Verificar token CSRF
 if (
-    !isset($_POST["csrf_token"]) ||
+    !is_string($_POST["csrf_token"] ?? null) ||
     !hash_equals($_SESSION["csrf_token"] ?? "", $_POST["csrf_token"])
 ) {
     exit("Solicitud no válida. Recarga la página e inténtalo nuevamente.");
 }
 
-include("conexion.php");
+
 
 $id_producto = filter_input(INPUT_POST, "id_producto", FILTER_VALIDATE_INT);
 $actividad = filter_input(INPUT_POST, "actividad", FILTER_VALIDATE_INT);
 
-$id_minimarket = (int) $_SESSION["id_minimarket"];
+
 
 if (
     !$id_producto ||
@@ -59,7 +47,9 @@ if (!$stmt->execute()) {
     exit("No se pudo actualizar el estado del producto.");
 }
 
+$cambiado = $stmt->affected_rows > 0;
 $stmt->close();
+notificar($cambiado ? 'exito' : 'info', 'Estado del producto', $cambiado ? 'Estado actualizado correctamente.' : 'No se realizaron cambios.');
 
 header("Location: gestionar_productos.php");
 exit;

@@ -1,0 +1,21 @@
+/* Gestión de cuentas */
+.ua-stats {display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px;margin:24px 0}
+.ua-stats>div,.ua-filtros,.ua-edit,.ua-tabla {background:var(--mk-surface);border:1px solid var(--mk-border);padding:20px}
+.ua-stats strong {display:block;font-size:30px;color:var(--mk-primary)}
+.ua-filtros {display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:20px}
+.ua-filtros label,.ua-edit label {display:grid;gap:6px;font-weight:600;min-width:0}
+.ua-filtros label:first-child {flex:1;min-width:180px}
+.ua-edit {max-width:680px;display:grid;gap:16px;margin-top:24px}
+.ua-filtros input,.ua-filtros select,.ua-edit input,.ua-edit select {font:inherit;padding:10px;border:1px solid var(--mk-border);border-radius:0;width:100%;background:white;color:var(--mk-carbon)}
+.ua-edit input[readonly] {background:var(--mk-bg)}
+.ua-btn,.ua-filtros button,.ua-edit button,.ua-tabla button {display:inline-block;background:var(--mk-primary);color:white;padding:10px 14px;border:0;border-radius:0;font:inherit;cursor:pointer}
+.ua-tabla button.ua-sec {background:var(--mk-carbon)}
+.ua-tabla {overflow-x:auto;padding:0}
+.ua-tabla table {width:100%;border-collapse:collapse;text-align:left}
+.ua-tabla th,.ua-tabla td {padding:12px;border-bottom:1px solid var(--mk-border);vertical-align:middle}
+.ua-tabla th {background:var(--mk-carbon);color:white;white-space:nowrap}
+.ua-tabla small {display:block;color:var(--mk-muted)}
+.ua-tabla form {display:inline-block;margin:4px 0}
+.ua-msg {padding:14px;background:var(--mk-success);color:white}
+.ua-error {background:var(--mk-error)}
+.ua-pages {display:flex;gap:12px}

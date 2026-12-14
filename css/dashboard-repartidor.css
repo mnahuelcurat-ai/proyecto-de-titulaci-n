@@ -1,0 +1,64 @@
+/* DASHBOARD DEL REPARTIDOR */
+.rep-indicadores {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin: 24px 0;
+}
+.rep-card {
+    background: var(--mk-surface);
+    border: 1px solid var(--mk-border);
+    padding: 20px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.rep-card p {
+    margin: 4px 0;
+    color: var(--mk-muted);
+}
+.rep-numero {
+    display: block;
+    font-size: 32px;
+    color: var(--mk-primary);
+}
+.rep-seccion {
+    margin-top: 20px;
+}
+.rep-seccion h2 {
+    margin: 0 0 16px;
+    font-size: 21px;
+}
+.rep-fila {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    border-top: 1px solid var(--mk-border);
+    padding: 16px 0;
+}
+.rep-fila h3 {
+    margin: 0;
+    font-size: 17px;
+}
+.rep-fila .panel-button {
+    margin-top: 0;
+    text-align: center;
+    flex-shrink: 0;
+}
+.rep-estado {
+    display: inline-block;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 4px 8px;
+    margin-top: 6px;
+}
+.rep-ambar { color: #92400e; background: #fef3c7; }
+.rep-azul { color: #1d4ed8; background: #dbeafe; }
+.rep-verde { color: #166534; background: #dcfce7; }
+@media (max-width: 600px) {
+    .rep-indicadores { gap: 8px; }
+    .rep-indicadores .rep-card { padding: 10px; }
+    .rep-indicadores p { font-size: 12px; }
+    .rep-numero { font-size: 26px; }
+    .rep-fila { flex-direction: column; align-items: stretch; }
+}

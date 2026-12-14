@@ -4,12 +4,14 @@ require_once __DIR__ . '/comun.php';
 
 // Consultar el carrito del usuario
 $c = filas_compra(
-    'SELECT id_carrito FROM carritos WHERE id_usuario = ?',
+    'SELECT id_carrito
+     FROM carritos
+     WHERE id_usuario = ?',
     'i',
     $id_usuario
 );
 
-$items = $c ? items_compra((int)$c[0]['id_carrito']) : [];
+$items = $c ? items_compra((int) $c[0]['id_carrito']) : [];
 
 $error = '';
 
@@ -25,185 +27,370 @@ try {
 } catch (DomainException $ex) {
 
     $error = $ex->getMessage();
-
 }
 
-// Mostrar encabezado de la página
-cabecera_compra('Confirmar compra');
+// Preparar la sesión de confirmación antes de enviar HTML
+header('Cache-Control: no-store');
 
-// Mostrar errores de validación
-if ($error) {
+if (!$error) {
 
-    echo '<p role="alert">' . e($error) . '</p>';
+    $token = bin2hex(random_bytes(32));
 
-    pie_compra();
-
-    exit;
-
+    $_SESSION['checkout'] = [
+        'token' => $token,
+        'firma' => firma_compra($items)
+    ];
 }
-
-// Generar token de seguridad para la compra
-$token = bin2hex(random_bytes(32));
-
-$_SESSION['checkout'] = [
-    'token' => $token,
-    'firma' => firma_compra($items)
-];
 
 ?>
 
-<!-- FORMULARIO DE CONFIRMACIÓN DE COMPRA -->
+<!DOCTYPE html>
+<html lang="es">
 
-<form id="checkout" method="post" action="procesar_compra.php">
+<head>
 
-    <!-- Tokens de seguridad -->
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <input
-        type="hidden"
-        name="csrf"
-        value="<?= e($_SESSION['csrf_carrito']) ?>"
-    >
+    <title>Finaliza tu compra | MiniAppKet</title>
 
-    <input
-        type="hidden"
-        name="token"
-        value="<?= e($token) ?>"
-    >
+    <link rel="icon" href="../assets/img/identidad/favicon.svg">
 
-    <!-- Productos agrupados por minimarket -->
+    <link rel="stylesheet" href="../css/variables.css">
+    <link rel="stylesheet" href="../css/navbar.css">
+    <link rel="stylesheet" href="../css/compras.css">
 
-    <?php foreach ($grupos as $id => $g): ?>
+    <script defer src="../js/navbar.js"></script>
+    <script defer src="../js/compras.js"></script>
 
-        <section>
+</head>
 
-            <h2><?= e($g['nombre']) ?></h2>
+<body>
 
-            <?php foreach ($g['items'] as $p): ?>
+    <?php require __DIR__ . '/../includes/navbar.php'; ?>
 
-                <p>
-                    <?= e($p['nombre']) ?>
-                    × <?= (int)$p['cantidad'] ?>
-                    — <?= dinero((int)$p['precio'] * (int)$p['cantidad']) ?>
-                </p>
+    <main class="ck-main">
 
-            <?php endforeach; ?>
+        <!-- Progreso de la compra -->
 
-            <p>Subtotal: <?= dinero($g['subtotal']) ?></p>
+        <nav class="ck-pasos" aria-label="Progreso de compra">
 
-            <!-- Modalidad de entrega -->
+            <a href="../carrito/ver_carrito.php">1. Carrito</a>
 
-            <label>
+            <span aria-current="step">2. Confirmación</span>
 
-                Modalidad
+            <span>3. Compra realizada</span>
 
-                <select
-                    name="modalidad[<?= $id ?>]"
-                    class="modalidad"
-                    data-costo="<?= $g['costo'] ?>"
-                    required
+        </nav>
+
+        <header class="ck-hero">
+
+            <small>MINIAPPKET · CHECKOUT</small>
+
+            <h1>Finaliza tu compra</h1>
+
+            <p>Elige cómo recibir tus productos y tu método de pago.</p>
+
+        </header>
+
+        <?php if ($error): ?>
+
+            <!-- Mensaje de error del carrito -->
+
+            <section class="ck-card">
+
+                <p role="alert" class="ck-error"><?= e($error) ?></p>
+
+                <a href="../carrito/ver_carrito.php">Volver al carrito</a>
+
+            </section>
+
+        <?php else: ?>
+
+            <!-- Formulario de confirmación de compra -->
+
+            <form
+                id="checkout"
+                method="post"
+                action="procesar_compra.php"
+                class="ck-layout"
+            >
+
+                <input
+                    type="hidden"
+                    name="csrf"
+                    value="<?= e($_SESSION['csrf_carrito']) ?>"
                 >
 
-                    <option value="retiro">
-                        Retiro presencial (gratis)
-                    </option>
+                <input
+                    type="hidden"
+                    name="token"
+                    value="<?= e($token) ?>"
+                >
 
-                    <option
-                        value="delivery"
-                        <?= (
-                            !$g['delivery'] ||
-                            $g['subtotal'] < $g['minimo'] ||
-                            $g['radio'] <= 0
-                        ) ? 'disabled' : '' ?>
-                    >
-                        Delivery — <?= dinero($g['costo']) ?>
-                    </option>
+                <div class="ck-contenido">
 
-                </select>
+                    <h2>1. Modalidad de entrega</h2>
 
-            </label>
+                    <!-- Productos agrupados por minimarket -->
 
-            <!-- Condiciones de delivery -->
+                    <?php foreach ($grupos as $id => $g): ?>
 
-            <p>
-                <?= !$g['delivery']
-                    ? 'Sin reparto disponible'
-                    : (
-                        'Mínimo: ' . dinero($g['minimo']) .
-                        ' · Cobertura informativa: ' . e($g['radio']) .
-                        ' km'
-                    )
-                ?>
-            </p>
+                        <?php
 
-        </section>
+                        // Comprobar la disponibilidad del delivery
+                        $disponible = $g['delivery']
+                            && $g['subtotal'] >= $g['minimo']
+                            && $g['radio'] > 0;
 
-    <?php endforeach; ?>
+                        // Informar las condiciones de entrega del comercio
+                        $motivo = !$g['delivery']
+                            ? 'Este comercio no ofrece delivery.'
+                            : (
+                                $g['subtotal'] < $g['minimo']
+                                    ? 'Faltan ' . dinero($g['minimo'] - $g['subtotal']) . ' para el mínimo de delivery.'
+                                    : (
+                                        $g['radio'] <= 0
+                                            ? 'Cobertura no configurada.'
+                                            : 'Cobertura informativa: ' . $g['radio'] . ' km.'
+                                    )
+                            );
 
-    <!-- Dirección de entrega -->
+                        ?>
 
-    <label>
+                        <section class="ck-card">
 
-        Dirección de entrega (obligatoria si eliges delivery)
+                            <h3><?= e($g['nombre']) ?></h3>
 
-        <input
-            id="direccion"
-            name="direccion"
-            maxlength="255"
-            placeholder="Calle, número, comuna y sector"
-        >
+                            <?php foreach ($g['items'] as $p): ?>
 
-    </label>
+                                <div class="ck-linea">
 
-    <p>
-        La cobertura deberá confirmarse con el comercio;
-        no se calcula automáticamente.
-    </p>
+                                    <span>
+                                        <?= e($p['nombre']) ?> × <?= (int) $p['cantidad'] ?>
+                                    </span>
 
-    <!-- Resumen de la compra -->
+                                    <strong>
+                                        <?= dinero((int) $p['precio'] * (int) $p['cantidad']) ?>
+                                    </strong>
 
-    <p>Productos: <?= dinero($total) ?></p>
+                                </div>
 
-    <p>
-        Envíos: <span id="envios">$0</span>
-    </p>
+                            <?php endforeach; ?>
 
-    <h2>
-        Total:
-        <span id="total" data-base="<?= $total ?>">
-            <?= dinero($total) ?>
-        </span>
-    </h2>
+                            <div class="ck-linea ck-subtotal">
 
-    <p>Pago simulado, sin cobro real.</p>
+                                <strong>Subtotal</strong>
 
-    <!-- Método de pago -->
+                                <strong><?= dinero($g['subtotal']) ?></strong>
 
-    <label>
+                            </div>
 
-        Método de pago
+                            <!-- Modalidad de entrega del minimarket -->
 
-        <select name="metodo_pago" required>
+                            <fieldset>
 
-            <option value="debito">Débito</option>
+                                <legend>¿Cómo quieres recibir este pedido?</legend>
 
-            <option value="credito">Crédito</option>
+                                <label class="ck-opcion">
 
-            <option value="transferencia">Transferencia</option>
+                                    <input
+                                        type="radio"
+                                        class="modalidad"
+                                        name="modalidad[<?= (int) $id ?>]"
+                                        value="retiro"
+                                        data-costo="0"
+                                        checked
+                                        required
+                                    >
 
-        </select>
+                                    <span>
 
-    </label>
+                                        <strong>Retiro en tienda</strong>
 
-    <button type="submit">
-        Confirmar pago simulado
-    </button>
+                                        <small>Sin costo adicional</small>
 
-</form>
+                                    </span>
 
-<!-- JavaScript del proceso de compra -->
+                                </label>
 
-<script src="../js/compras.js" defer></script>
+                                <label class="ck-opcion">
 
-<?php
+                                    <input
+                                        type="radio"
+                                        class="modalidad"
+                                        name="modalidad[<?= (int) $id ?>]"
+                                        value="delivery"
+                                        data-costo="<?= (int) $g['costo'] ?>"
+                                        <?= $disponible ? '' : 'disabled' ?>
+                                    >
 
-pie_compra();
+                                    <span>
+
+                                        <strong>
+                                            Entrega a domicilio · <?= dinero($g['costo']) ?>
+                                        </strong>
+
+                                        <small><?= e($motivo) ?></small>
+
+                                    </span>
+
+                                </label>
+
+                            </fieldset>
+
+                        </section>
+
+                    <?php endforeach; ?>
+
+                    <!-- Dirección de entrega -->
+
+                    <section class="ck-card" id="ck-direccion">
+
+                        <label for="direccion">
+                            <strong>Dirección de entrega</strong>
+                        </label>
+
+                        <input
+                            id="direccion"
+                            name="direccion"
+                            maxlength="255"
+                            placeholder="Calle, número, comuna y sector"
+                            autocomplete="street-address"
+                        >
+
+                        <p class="ck-muted">
+                            Obligatoria si eliges delivery.
+                            La cobertura debe confirmarse con el comercio;
+                            no se calcula automáticamente.
+                        </p>
+
+                    </section>
+
+                    <!-- Selección del método de pago -->
+
+                    <section class="ck-card">
+
+                        <h2>2. Método de pago</h2>
+
+                        <fieldset>
+
+                            <legend>Selecciona una opción</legend>
+
+                            <?php foreach ([
+                                'debito' => [
+                                    'Tarjeta de débito',
+                                    'Pago con saldo disponible'
+                                ],
+                                'credito' => [
+                                    'Tarjeta de crédito',
+                                    'Simulación de pago con tarjeta'
+                                ],
+                                'transferencia' => [
+                                    'Transferencia bancaria',
+                                    'Simulación de transferencia'
+                                ]
+                            ] as $valor => $pago): ?>
+
+                                <label class="ck-opcion">
+
+                                    <input
+                                        type="radio"
+                                        name="metodo_pago"
+                                        value="<?= e($valor) ?>"
+                                        <?= $valor === 'debito' ? 'checked' : '' ?>
+                                        required
+                                    >
+
+                                    <span>
+
+                                        <strong><?= e($pago[0]) ?></strong>
+
+                                        <small><?= e($pago[1]) ?></small>
+
+                                    </span>
+
+                                </label>
+
+                            <?php endforeach; ?>
+
+                        </fieldset>
+
+                        <p class="ck-aviso">
+                            Pago simulado: no solicitamos datos bancarios
+                            ni realizamos cobros reales.
+                        </p>
+
+                    </section>
+
+                </div>
+
+                <!-- Resumen general de la compra -->
+
+                <aside class="ck-card ck-resumen">
+
+                    <h2>Resumen de tu compra</h2>
+
+                    <p class="ck-muted">
+                        <?= count($grupos) ?> comercio(s)
+                    </p>
+
+                    <div class="ck-linea">
+
+                        <span>Productos</span>
+
+                        <strong><?= dinero($total) ?></strong>
+
+                    </div>
+
+                    <div class="ck-linea">
+
+                        <span>Envíos</span>
+
+                        <strong id="envios">$0</strong>
+
+                    </div>
+
+                    <div class="ck-linea ck-total" aria-live="polite">
+
+                        <strong>Total a pagar</strong>
+
+                        <strong
+                            id="total"
+                            data-base="<?= (int) $total ?>"
+                        >
+                            <?= dinero($total) ?>
+                        </strong>
+
+                    </div>
+
+                    <button class="ck-confirmar" type="submit">
+                        Confirmar pago simulado
+                    </button>
+
+                    <p class="ck-muted">
+                        No se realizará ningún cargo real.
+                    </p>
+
+                    <a href="../carrito/ver_carrito.php">Volver al carrito</a>
+
+                    <noscript>
+
+                        <p class="ck-error">
+                            Activa JavaScript para revisar el total
+                            con delivery antes de confirmar.
+                        </p>
+
+                    </noscript>
+
+                </aside>
+
+            </form>
+
+        <?php endif; ?>
+
+    </main>
+
+</body>
+
+</html>

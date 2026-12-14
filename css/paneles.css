@@ -1,0 +1,219 @@
+/* BASE DE LOS PANELES INTERNOS */
+* {
+    box-sizing: border-box;
+}
+body {
+    margin: 0;
+    background: var(--mk-bg);
+    color: var(--mk-carbon);
+    font: 16px/1.5 var(--mk-font);
+}
+a {
+    color: inherit;
+    text-decoration: none;
+}
+a:focus-visible {
+    outline: 3px solid var(--mk-orange);
+    outline-offset: 3px;
+}
+.panel-layout {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    min-height: 100vh;
+}
+/* NAVEGACIÓN LATERAL */
+.panel-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    background: var(--mk-carbon);
+    color: white;
+    padding: 28px 18px;
+}
+.panel-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 22px;
+    font-weight: 800;
+}
+.panel-brand img {
+    width: 40px;
+    height: 40px;
+}
+.panel-brand b {
+    color: var(--mk-orange);
+}
+.panel-side-label {
+    margin: 0;
+    color: #bdbdbd;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+}
+.panel-nav, .panel-side-bottom {
+    display: grid;
+    gap: 4px;
+}
+.panel-nav a, .panel-side-bottom a {
+    padding: 12px;
+    border-left: 3px solid transparent;
+}
+.panel-nav a:hover, .panel-side-bottom a:hover {
+    background: #303030;
+}
+.panel-nav a[aria-current="page"] {
+    border-color: var(--mk-orange);
+    background: #303030;
+    font-weight: 700;
+}
+.panel-side-bottom {
+    margin-top: auto;
+    border-top: 1px solid #444;
+    padding-top: 16px;
+}
+/* CONTENIDO PRINCIPAL */
+.panel-main {
+    width: 100%;
+    max-width: 1440px;
+    padding: 24px 36px;
+    margin: 0 auto;
+}
+.panel-top {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 14px;
+    color: var(--mk-muted);
+    margin-bottom: 24px;
+    overflow-wrap: anywhere;
+}
+.panel-hero {
+    background: var(--mk-carbon);
+    color: white;
+    padding: 32px;
+    border-left: 5px solid var(--mk-orange);
+    overflow-wrap: anywhere;
+}
+.panel-kicker {
+    color: #ff9b64;
+    font-size: 12px;
+    letter-spacing: .12em;
+    font-weight: 700;
+}
+.panel-hero h1 {
+    font-size: clamp(26px, 4vw, 42px);
+    line-height: 1.15;
+    margin: 12px 0;
+}
+.panel-hero p:last-child {
+    color: #ddd;
+    margin-bottom: 0;
+}
+.panel-section-heading {
+    margin: 30px 0 20px;
+}
+.panel-section-heading h2, .panel-section-heading p {
+    margin: 4px 0;
+}
+.panel-section-heading p, .panel-card p {
+    color: var(--mk-muted);
+}
+/* TARJETAS DE MÓDULOS */
+.panel-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+}
+.panel-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    background: var(--mk-surface);
+    border: 1px solid var(--mk-border);
+    padding: 24px;
+    min-width: 0;
+}
+.panel-number {
+    background: #fff7ed;
+    color: var(--mk-primary);
+    font-weight: 800;
+    padding: 8px 12px;
+}
+.panel-card h3 {
+    margin: 16px 0 0;
+    font-size: 20px;
+}
+.panel-card p {
+    margin: 8px 0 24px;
+}
+.panel-button, .panel-pending {
+    margin-top: auto;
+    padding: 10px 14px;
+    font-size: 14px;
+    font-weight: 700;
+}
+.panel-button {
+    background: var(--mk-primary);
+    color: white;
+}
+.panel-button:hover {
+    background: var(--mk-carbon);
+}
+.panel-pending {
+    background: #eee;
+    color: var(--mk-muted);
+}
+.panel-footer {
+    margin-top: 36px;
+    border-top: 1px solid var(--mk-border);
+    padding-top: 18px;
+    font-size: 13px;
+    color: var(--mk-muted);
+}
+/* DISEÑO ADAPTABLE */
+@media (max-width: 1150px) {
+    .panel-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 760px) {
+    .panel-layout {
+        grid-template-columns: 1fr;
+    }
+    .panel-sidebar {
+        padding: 18px;
+        gap: 12px;
+    }
+    .panel-nav, .panel-side-bottom {
+        display: flex;
+        flex-wrap: wrap;
+    }
+    .panel-main {
+        padding: 18px;
+    }
+    .panel-hero {
+        padding: 22px;
+    }
+}
+@media (max-width: 480px) {
+    .panel-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* MANTENER FIJA LA BARRA LATERAL */
+
+@media (min-width: 761px) {
+
+    .panel-sidebar {
+        position: sticky;
+        top: 0;
+        align-self: start;
+        height: 100vh;
+        height: 100dvh;
+        overflow-y: auto;
+    }
+
+}

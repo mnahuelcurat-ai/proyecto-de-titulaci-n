@@ -1,93 +1,121 @@
-
 <?php
-session_start();
 
-if (!isset($_SESSION["id_usuario"]) || $_SESSION["rol"] !== "admin") {
-    header("Location: ../login.php");
+require __DIR__ . '/usuarios_seguridad.php';
+
+// Validar el método de solicitud
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
     exit;
 }
 
-require_once __DIR__ . "/../conexion.php";
+usuarios_csrf();
 
-// Solo aceptar solicitudes POST
-if ($_SERVER["REQUEST_METHOD"] !== "POST") {
-    die("Solicitud no permitida.");
+// Obtener y validar el identificador del usuario
+$id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
+
+if (!$id || $id < 1 || $id === $id_admin) {
+    usuarios_volver('No puedes cambiar el estado de esta cuenta.', true);
 }
 
-// Comprobar token CSRF
-if (
-    !isset($_POST["csrf_token"], $_SESSION["csrf_token"]) ||
-    !hash_equals($_SESSION["csrf_token"], $_POST["csrf_token"])
-) {
-    die("Solicitud inválida. Actualiza la página e inténtalo nuevamente.");
-}
+try {
 
-// Obtener ID
-$id = filter_input(INPUT_POST, "id", FILTER_VALIDATE_INT);
+    usuarios_bloquear($conexion);
 
-if (!$id || $id <= 0) {
-    die("ID de usuario no válido.");
-}
+    // Obtener el rol y estado actual del usuario
+    $stmt = $conexion->prepare(
+        'SELECT rol, activo
+         FROM usuarios
+         WHERE id_usuario = ?
+         FOR UPDATE'
+    );
 
-// Evitar modificar la propia cuenta
-if ($id == $_SESSION["id_usuario"]) {
-    die("No puedes desactivar tu propia cuenta.");
-}
+    $stmt->bind_param('i', $id);
+    $stmt->execute();
 
-// Obtener usuario
-$sql = "SELECT id_usuario, rol, activo
-        FROM usuarios
-        WHERE id_usuario = ?";
+    $u = $stmt->get_result()->fetch_assoc();
 
-$stmt = $conexion->prepare($sql);
-$stmt->bind_param("i", $id);
-$stmt->execute();
-
-$usuario = $stmt->get_result()->fetch_assoc();
-$stmt->close();
-
-if (!$usuario) {
-    die("El usuario no existe.");
-}
-
-// Determinar nuevo estado
-if ($usuario["activo"] == 1) {
-
-    // Proteger al último administrador
-    if ($usuario["rol"] === "admin") {
-
-        $sql = "SELECT COUNT(*) AS total
-                FROM usuarios
-                WHERE rol = 'admin' AND activo = 1";
-
-        $resultado = $conexion->query($sql);
-        $totalAdmin = $resultado->fetch_assoc()["total"];
-
-        if ($totalAdmin <= 1) {
-            die("No puedes desactivar al último administrador activo.");
-        }
-    }
-
-    $nuevoEstado = 0;
-
-} else {
-    $nuevoEstado = 1;
-}
-
-// Actualizar cuenta
-$sql = "UPDATE usuarios SET activo = ?
-        WHERE id_usuario = ?";
-
-$stmt = $conexion->prepare($sql);
-$stmt->bind_param("ii", $nuevoEstado, $id);
-
-if ($stmt->execute()) {
     $stmt->close();
 
-    header("Location: usuarios_admin.php?actualizado=1");
-    exit;
-}
+    // Comprobar la existencia del usuario y proteger las cuentas de propietarios
+    if (!$u || $u['rol'] === 'dueno') {
+        throw new DomainException(
+            'La cuenta no existe o requiere un procedimiento de propietario.'
+        );
+    }
 
-$stmt->close();
-die("Error al actualizar el estado del usuario.");
-?>
+    // Determinar el nuevo estado de la cuenta
+    $estado = $u['activo'] ? 0 : 1;
+
+    // Impedir la desactivación del último administrador activo
+    if (
+        !$estado &&
+        $u['rol'] === 'admin' &&
+        (int) $conexion->query(
+            "SELECT COUNT(*) total
+             FROM usuarios
+             WHERE rol = 'admin'
+             AND activo = 1"
+        )->fetch_assoc()['total'] <= 1
+    ) {
+        throw new DomainException(
+            'No puedes desactivar al último administrador.'
+        );
+    }
+
+    // Comprobar si existen repartos pendientes antes de desactivar
+    if (!$estado) {
+
+        $stmt = $conexion->prepare(
+            "SELECT id_reparto
+             FROM repartos
+             WHERE id_repartidor = ?
+             AND estado IN ('asignado', 'en_reparto')
+             FOR UPDATE"
+        );
+
+        $stmt->bind_param('i', $id);
+        $stmt->execute();
+
+        if ($stmt->get_result()->num_rows) {
+            throw new DomainException(
+                'La cuenta tiene repartos pendientes.'
+            );
+        }
+
+        $stmt->close();
+    }
+
+    // Actualizar el estado de la cuenta
+    $stmt = $conexion->prepare(
+        'UPDATE usuarios
+         SET activo = ?
+         WHERE id_usuario = ?'
+    );
+
+    $stmt->bind_param('ii', $estado, $id);
+    $stmt->execute();
+    $stmt->close();
+
+    // Confirmar los cambios
+    $conexion->commit();
+
+    usuarios_volver(
+        $estado ? 'Cuenta reactivada.' : 'Cuenta desactivada.'
+    );
+
+} catch (Throwable $ex) {
+
+    // Revertir los cambios en caso de error
+    $conexion->rollback();
+
+    if (!($ex instanceof DomainException)) {
+        error_log($ex->getMessage());
+    }
+
+    usuarios_volver(
+        $ex instanceof DomainException
+            ? $ex->getMessage()
+            : 'No se pudo cambiar el estado.',
+        true
+    );
+}

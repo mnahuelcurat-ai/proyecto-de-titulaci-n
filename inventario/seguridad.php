@@ -7,19 +7,18 @@ require_once __DIR__ . '/../conexion.php';
 
 $id_usuario = (int)($_SESSION['id_usuario'] ?? 0);
 
-if (!$id_usuario || ($_SESSION['rol'] ?? '') !== 'trabajador') {
+if (!$id_usuario || !in_array($_SESSION['rol'] ?? '', ['trabajador', 'dueno'], true)) {
     header('Location: ../login.php'); exit;
 }
 
 $stmt = $conexion->prepare(
-    "SELECT id_minimarket 
-    FROM usuarios 
-    WHERE id_usuario = ? 
-    AND activo = 1 
-    AND rol = 'trabajador'");
+    "SELECT u.id_minimarket
+    FROM usuarios u JOIN minimarkets m ON m.id_minimarket = u.id_minimarket
+    WHERE u.id_usuario = ? AND u.activo = 1 AND m.actividad = 1
+    AND u.rol = ?");
 
-$stmt->bind_param(
-    'i', $id_usuario); 
+$rolActual = $_SESSION['rol'];
+$stmt->bind_param('is', $id_usuario, $rolActual); 
     
 $stmt->execute();
 

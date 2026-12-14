@@ -1,0 +1,37 @@
+/* Módulo de repartos: identidad compartida de los paneles. */
+.rep-main { overflow-wrap: anywhere; }
+.rep-grid, .rep-detalle { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; margin-top: 20px; }
+.rep-detalle { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.rep-card { background: var(--mk-surface); border: 1px solid var(--mk-border); padding: 22px; margin-top: 20px; min-width: 0; }
+.rep-grid .rep-card, .rep-detalle .rep-card { margin-top: 0; }
+.rep-card h2, .rep-card h3 { margin: 0 0 10px; }
+.rep-card h2 { font-size: 20px; }
+.rep-card p { color: var(--mk-muted); }
+.rep-numero { display: block; font-size: 36px; color: var(--mk-primary); }
+.rep-tabs, .rep-filtro { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 16px 0; }
+.rep-tabs a, .rep-volver { padding: 9px 12px; border: 1px solid var(--mk-border); background: white; }
+.rep-tabs a[aria-current] { background: var(--mk-carbon); color: white; border-color: var(--mk-carbon); }
+.rep-main input:not([type=hidden]), .rep-main select { display: block; width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--mk-border); font: inherit; background: white; color: var(--mk-carbon); }
+.rep-filtro label { flex: 1 1 200px; }
+.rep-main button { background: var(--mk-primary); color: white; border: 0; padding: 12px 18px; font: inherit; font-weight: 700; cursor: pointer; }
+.rep-main button:disabled { opacity: .6; cursor: wait; }
+.rep-fila { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; border-top: 1px solid var(--mk-border); padding: 16px 0; }
+.rep-fila p { margin: 4px 0 10px; }
+.rep-fila .panel-button { margin: 0; }
+.rep-estado { display: inline-block; padding: 5px 10px; font-size: 13px; font-weight: 700; background: #eee; }
+.rep-estado.asignado { background: #fef3c7; color: #92400e; }
+.rep-estado.en_reparto { background: #dbeafe; color: #1d4ed8; }
+.rep-estado.entregado { background: #dcfce7; color: #166534; }
+.rep-estado.cancelado { background: #fee2e2; color: #991b1b; }
+.rep-vacio { text-align: center; padding: 40px 12px; border: 1px dashed var(--mk-border); }
+.rep-vacio svg { color: var(--mk-orange); }
+.rep-progreso { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; list-style: none; padding: 0; }
+.rep-progreso li { border-top: 4px solid var(--mk-border); padding-top: 10px; }
+.rep-progreso li.completo { border-color: var(--mk-success); }
+.rep-progreso small { display: block; color: var(--mk-muted); }
+.rep-card dt { color: var(--mk-muted); font-size: 14px; }
+.rep-card dd { margin: 0 0 16px; font-weight: 600; }
+.rep-aviso { padding: 14px; color: white; background: var(--mk-error); }
+.rep-aviso.exito { background: var(--mk-success); }
+.rep-asignar select { margin: 8px 0 16px; }
+@media(max-width:600px) { .rep-grid,.rep-detalle,.rep-progreso { grid-template-columns: 1fr; } .rep-card { padding: 16px; } }

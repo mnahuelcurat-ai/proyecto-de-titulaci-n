@@ -1,85 +1,27 @@
-
-body {
-    margin: 0;
-    padding: 30px 15px;
-    font-family: Arial, sans-serif;
-    background-color: #f2f6fa;
-    color: #333;
-}
-
-.formulario-solicitud {
-    max-width: 650px;
-    margin: 0 auto;
-    padding: 30px;
-    background-color: #ffffff;
-    border-radius: 12px;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
-}
-
-.formulario-solicitud h1 {
-    color: #245c85;
-    margin-top: 0;
-}
-
-.formulario-solicitud p {
-    color: #666;
-    line-height: 1.5;
-    margin-bottom: 25px;
-}
-
-.formulario-solicitud form {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.formulario-solicitud label {
-    margin-top: 8px;
-    font-weight: bold;
-}
-
-.formulario-solicitud input,
-.formulario-solicitud select,
-.formulario-solicitud textarea {
-    padding: 11px;
-    border: 1px solid #ccc;
-    border-radius: 6px;
-    font-family: Arial, sans-serif;
-    font-size: 15px;
-    box-sizing: border-box;
-    width: 100%;
-}
-
-.formulario-solicitud input:focus,
-.formulario-solicitud select:focus,
-.formulario-solicitud textarea:focus {
-    outline: none;
-    border-color: #3987bd;
-}
-
-.formulario-solicitud button {
-    margin-top: 20px;
-    padding: 13px;
-    background-color: #287bb5;
-    color: white;
-    border: none;
-    border-radius: 6px;
-    font-size: 16px;
-    cursor: pointer;
-    transition: background-color 0.2s;
-}
-
-.formulario-solicitud button:hover {
-    background-color: #245c85;
-}
-
-.formulario-solicitud > a {
-    display: inline-block;
-    margin-top: 20px;
-    color: #245c85;
-    text-decoration: none;
-}
-
-.formulario-solicitud > a:hover {
-    text-decoration: underline;
-}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--mk-bg); color: var(--mk-carbon); font-family: var(--mk-font); }
+.sol-main { max-width: 920px; margin: 32px auto; padding: 0 20px 40px; }
+.sol-hero { background: var(--mk-carbon); color: white; padding: 30px; border-left: 5px solid var(--mk-orange); margin-bottom: 24px; }
+.sol-hero span { color: #ffb184; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+.sol-hero h1 { margin: 12px 0; font-size: clamp(25px, 4vw, 38px); }
+.sol-hero p { margin: 0; color: #ddd; }
+.sol-section { background: white; border: 1px solid var(--mk-border); padding: 24px; margin-bottom: 18px; }
+.sol-section h2 { margin: 0 0 12px; font-size: 20px; }
+.sol-section p, .sol-section small { color: var(--mk-muted); line-height: 1.5; }
+.sol-grid, .sol-identidad { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.sol-identidad { background: var(--mk-bg); padding: 16px; }
+.sol-identidad dt { font-size: 13px; color: var(--mk-muted); }
+.sol-identidad dd { margin: 5px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.sol-section label { display: block; font-weight: 600; margin: 12px 0; }
+.sol-section input, .sol-section select, .sol-section textarea { display: block; width: 100%; margin-top: 8px; padding: 12px; font: inherit; font-weight: 400; border: 1px solid var(--mk-border); border-radius: 0; background: white; }
+.sol-section :is(input,select,textarea):focus { outline: 2px solid var(--mk-orange); outline-offset: 2px; }
+.sol-upload { border: 1px dashed var(--mk-border); padding: 20px; background: var(--mk-bg); }
+.sol-upload small { display: block; margin-top: 6px; font-weight: 400; }
+.sol-note { border-left: 3px solid var(--mk-orange); padding-left: 12px; }
+.sol-btn { display: inline-block; background: var(--mk-primary); color: white; padding: 14px 24px; border: 0; border-radius: 0; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; margin-right: 12px; }
+.sol-btn:hover { background: #9a3412; }
+.sol-back { display: block; margin-top: 24px; color: var(--mk-primary); }
+.sol-msg { padding: 16px; color: white; margin-bottom: 18px; }
+.sol-ok { background: var(--mk-success); }
+.sol-error { background: var(--mk-error); }
+@media (max-width: 600px) { .sol-grid,.sol-identidad { grid-template-columns: 1fr; } .sol-main { margin-top: 16px; padding-inline: 12px; } .sol-section,.sol-hero { padding: 18px; } }

@@ -1,0 +1,14 @@
+.personal-kpis,.personal-form {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:20px 0;}
+.personal-kpis article,.personal-card {background:var(--mk-surface);border:1px solid var(--mk-border);padding:20px;margin-bottom:12px;overflow-wrap:anywhere;}
+.personal-kpis strong {display:block;font-size:30px;color:var(--mk-primary);}
+.personal-form label {display:grid;gap:6px;font-weight:600;}
+.personal-form input,.personal-form select {width:100%;min-width:0;padding:10px;border:1px solid var(--mk-border);border-radius:0;font:inherit;background:white;}
+.personal-form button,.personal-status button {border:0;border-radius:0;padding:11px 18px;background:var(--mk-primary);color:white;font:inherit;font-weight:600;cursor:pointer;justify-self:start;}
+.personal-status .danger,.personal-msg.error {background:var(--mk-error);color:white;}
+.personal-status .activate,.personal-msg.exito {background:var(--mk-success);color:white;}
+.personal-msg {padding:14px;}
+.personal-row {display:flex;justify-content:space-between;gap:12px;align-items:start;}
+.personal-row p {margin:4px 0 12px;color:var(--mk-muted);}
+.personal-state {font-weight:700;}.personal-state.on {color:var(--mk-success);}.personal-state.off {color:var(--mk-muted);}
+.personal-card summary {cursor:pointer;font-weight:700;}.personal-status {margin-top:14px;}
+@media(max-width:600px){.personal-form,.personal-kpis{grid-template-columns:1fr;}.personal-row{flex-wrap:wrap;}}

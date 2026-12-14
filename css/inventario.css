@@ -1,1 +1,40 @@
-*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#233044;font-family:Arial,sans-serif}main{max-width:1200px;margin:32px auto;padding:0 20px}nav{display:flex;gap:20px;flex-wrap:wrap;margin:20px 0}a{color:#17639d}h1{margin-bottom:8px}.productos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px}article,.tabla{background:white;border:1px solid #dce3eb;border-radius:12px;padding:20px}h2{font-size:20px;margin:0}.stock{font-size:24px;font-weight:bold;color:#17639d}form{display:grid;gap:12px;margin:16px 0}label{display:grid;gap:6px;font-weight:bold}input,select,button{font:inherit;padding:10px;border:1px solid #bac7d4;border-radius:6px;min-width:0}button{background:#17639d;color:white;border:0;cursor:pointer}button:hover{background:#104b79}.mensaje{padding:14px;border-radius:6px}.exito{background:#e0f4e7;color:#155c32}.error{background:#fde8e8;color:#8d2020}.tabla{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:12px;border-bottom:1px solid #dce3eb}th{background:#edf3f8}
+.inv { min-width: 0; }
+.inv h1, .inv h2, .inv h3, .inv p { margin: 0; }
+.inv-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
+.inv-heading h1 { font-size: clamp(24px, 3vw, 34px); margin: 6px 0; }
+.inv .muted, .inv small { color: #737373; font-size: 14px; }
+.inv-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; margin-bottom: 24px; }
+.inv-stats article, .inv-section { background: white; border: 1px solid #e5e5e5; padding: 18px; }
+.inv-stats article { border-top: 3px solid #ea580c; }
+.inv-stats span { display: block; font-size: 13px; color: #737373; }
+.inv-stats strong { display: block; font-size: 28px; margin-top: 8px; }
+.inv-section > p { margin-top: 8px; }
+.inv-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 18px 0; }
+.inv-filters label { display: grid; gap: 5px; flex: 1 1 140px; min-width: 0; font-size: 13px; font-weight: 600; }
+.inv input, .inv select { font: inherit; background: white; color: #171717; border: 1px solid #d4d4d4; border-radius: 0; padding: 10px; width: 100%; min-width: 0; }
+.inv-btn, .inv button { display: inline-flex; align-items: center; justify-content: center; background: #c2410c; color: white; border: 1px solid #c2410c; border-radius: 0; padding: 10px 14px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.inv-btn.secondary { background: white; color: #171717; border-color: #d4d4d4; }
+.inv-product { border-top: 1px solid #e5e5e5; padding: 18px 0; display: grid; gap: 12px; }
+.inv-identity { display: flex; align-items: center; gap: 12px; }
+.inv-identity img { width: 52px; height: 52px; object-fit: contain; background: #f7f7f7; }
+.inv-identity h3 { font-size: 17px; overflow-wrap: anywhere; }
+.inv-stock { margin-left: auto; text-align: right; flex-shrink: 0; }
+.inv-stock strong { display: block; font-size: 24px; }
+.inv-stock small { color: inherit; }
+.inv .ok { color: #15803d; }
+.inv .warn { color: #a16207; }
+.inv .error { color: #dc2626; }
+.inv-pred { padding: 12px; background: #f7f7f7; font-size: 14px; }
+.inv-pred.suggest { background: #fff7ed; border-left: 3px solid #ea580c; color: #9a3412; }
+.inv-pred small { display: block; margin-top: 4px; }
+.inv details { border: 1px solid #e5e5e5; padding: 10px 12px; }
+.inv summary { cursor: pointer; font-weight: 600; }
+.inv-history { color: #c2410c; font-size: 14px; }
+.inv-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
+.inv-pagination span { margin-right: auto; color: #737373; font-size: 14px; }
+.inv-msg { padding: 14px; margin-bottom: 18px !important; border: 1px solid currentColor; background: white; }
+.inv-table { overflow-x: auto; }
+.inv table { border-collapse: collapse; width: 100%; text-align: left; font-size: 14px; }
+.inv th, .inv td { padding: 12px; border-bottom: 1px solid #e5e5e5; }
+.inv th { background: #f7f7f7; white-space: nowrap; }
+@media (max-width: 760px) { .inv-section { padding: 12px; } .inv-identity { flex-wrap: wrap; } .inv-stock { text-align: left; } }

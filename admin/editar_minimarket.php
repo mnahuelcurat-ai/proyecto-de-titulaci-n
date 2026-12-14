@@ -1,242 +1,259 @@
 <?php
-session_start();
 
-if (
-    !isset($_SESSION["id_usuario"]) ||
-    !isset($_SESSION["rol"]) ||
-    $_SESSION["rol"] !== "admin"
-) {
-    header("Location: login.php");
+require __DIR__ . '/usuarios_seguridad.php';
+
+// La antigua ruta de edición ahora es una ficha de supervisión de solo lectura
+$id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+
+if (!$id || $_SERVER['REQUEST_METHOD'] !== 'GET') {
+    header('Location: minimarkets_admin.php', true, 303);
     exit;
 }
 
-require_once __DIR__ . "/../conexion.php";
+// Obtener la información del minimarket
+$stmt = $conexion->prepare(
+    'SELECT m.*, z.nombre AS zona
+     FROM minimarkets m
+     LEFT JOIN zona z ON z.id = m.id_zona
+     WHERE m.id_minimarket = ?'
+);
 
-$id_minimarket = filter_input(INPUT_GET, "id", FILTER_VALIDATE_INT);
-
-if (!$id_minimarket || $id_minimarket < 1) {
-    header("Location: minimarkets_admin.php");
-    exit;
-}
-
-$mensaje = "";
-
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $nombre = trim($_POST["nombre"] ?? "");
-    $direccion = trim($_POST["direccion"] ?? "");
-    $id_zona = filter_input(INPUT_POST, "id_zona", FILTER_VALIDATE_INT);
-    $telefono = trim($_POST["telefono"] ?? "");
-    $radio_delivery = $_POST["radio_delivery"] ?? "";
-    $tiempo_preparacion = $_POST["tiempo_preparacion"] ?? "";
-    $monto_minimo_delivery = $_POST["monto_minimo_delivery"] ?? "";
-
-    if (
-        $nombre === "" ||
-        $direccion === "" ||
-        !$id_zona ||
-        $radio_delivery === "" ||
-        !is_numeric($radio_delivery) ||
-        (float)$radio_delivery < 0 ||
-        (float)$radio_delivery > 999.99 ||
-        $tiempo_preparacion === "" ||
-        !ctype_digit((string)$tiempo_preparacion) ||
-        (int)$tiempo_preparacion < 0 ||
-        $monto_minimo_delivery === "" ||
-        !ctype_digit((string)$monto_minimo_delivery)
-    ) {
-        $mensaje = "Revisa los datos ingresados. Algunos valores no son válidos.";
-    } else {
-        
-        $stmt = $conexion->prepare(
-            "SELECT id FROM zona WHERE id = ?"
-        );
-        $stmt->bind_param("i", $id_zona);
-        $stmt->execute();
-        $zona_valida = $stmt->get_result()->num_rows > 0;
-        $stmt->close();
-
-        if (!$zona_valida) {
-            $mensaje = "La zona seleccionada no existe.";
-        } else {
-            $sql = "UPDATE minimarkets
-                    SET nombre = ?,
-                        direccion = ?,
-                        id_zona = ?,
-                        telefono = ?,
-                        radio_delivery = ?,
-                        tiempo_preparacion = ?,
-                        monto_minimo_delivery = ?
-                    WHERE id_minimarket = ?";
-
-            $stmt = $conexion->prepare($sql);
-            $radio = (float)$radio_delivery;
-            $tiempo = (int)$tiempo_preparacion;
-            $monto = (int)$monto_minimo_delivery;
-
-            $stmt->bind_param(
-                "ssisiiii",
-                $nombre,
-                $direccion,
-                $id_zona,
-                $telefono,
-                $radio,
-                $tiempo,
-                $monto,
-                $id_minimarket
-            );
-
-            if ($stmt->execute()) {
-                $stmt->close();
-                header("Location: minimarkets_admin.php?actualizado=1");
-                exit;
-            } else {
-                $mensaje = "No se pudieron guardar los cambios.";
-                $stmt->close();
-            }
-        }
-    }
-}
-
-$sql = "SELECT * FROM minimarkets WHERE id_minimarket = ?";
-$stmt = $conexion->prepare($sql);
-$stmt->bind_param("i", $id_minimarket);
+$stmt->bind_param('i', $id);
 $stmt->execute();
-$resultado = $stmt->get_result();
-$minimarket = $resultado->fetch_assoc();
+
+$m = $stmt->get_result()->fetch_assoc();
+
 $stmt->close();
 
-if (!$minimarket) {
-    header("Location: minimarkets_admin.php");
-    exit;
+if (!$m) {
+    http_response_code(404);
+    exit('Minimarket no encontrado.');
 }
 
-$zonas = $conexion->query(
-    "SELECT id, nombre FROM zona ORDER BY nombre ASC"
+// Obtener el personal vinculado al minimarket
+$stmt = $conexion->prepare(
+    "SELECT nombre, rol, activo
+     FROM usuarios
+     WHERE id_minimarket = ?
+     AND rol IN ('dueno', 'trabajador', 'repartidor')
+     ORDER BY rol, nombre"
 );
+
+$stmt->bind_param('i', $id);
+$stmt->execute();
+
+$personal = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+$stmt->close();
+
+// Obtener la cantidad de productos registrados y activos
+$stmt = $conexion->prepare(
+    "SELECT
+        COUNT(*) AS total,
+        COALESCE(SUM(actividad = 1), 0) AS activos
+     FROM productos
+     WHERE id_minimarket = ?"
+);
+
+$stmt->bind_param('i', $id);
+$stmt->execute();
+
+$productos = $stmt->get_result()->fetch_assoc();
+
+$stmt->close();
+
+// Obtener las estadísticas de pedidos y ventas
+$stmt = $conexion->prepare(
+    "SELECT
+        COUNT(*) AS pedidos,
+        COALESCE(
+            SUM(p.estado NOT IN ('entregado', 'cancelado')), 0
+        ) AS pendientes,
+        COALESCE(
+            SUM(
+                CASE
+                    WHEN c.estado_pago = 'aprobado'
+                    AND p.estado <> 'cancelado'
+                    THEN p.subtotal
+                    ELSE 0
+                END
+            ), 0
+        ) AS ventas
+     FROM pedidos p
+     JOIN compras c ON c.id_compra = p.id_compra
+     WHERE p.id_minimarket = ?"
+);
+
+$stmt->bind_param('i', $id);
+$stmt->execute();
+
+$ventas = $stmt->get_result()->fetch_assoc();
+
+$stmt->close();
+
+// Cargar la cabecera del panel administrativo
+$seccion_admin = 'minimarkets';
+
+require __DIR__ . '/minimarkets_cabecera.php';
+
 ?>
 
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Editar minimarket | MiniAppKet</title>
-    <link rel="stylesheet" href="../css/admin.css">
-</head>
-<body>
+<p>
+    <a href="minimarkets_admin.php">← Volver a minimarkets</a>
+</p>
 
-<header class="encabezado-edicion">
-    <a href="minimarkets_admin.php">← Volver a los minimarkets</a>
-    <h1>Editar minimarket</h1>
-    <a href="cerrar_sesion.php">Cerrar sesión</a>
-</header>
+<section class="panel-hero">
 
-<main class="contenedor-edicion">
-    <section class="formulario-edicion">
-        <h2>
-            <?php echo htmlspecialchars($minimarket["nombre"]); ?>
-        </h2>
+    <h1><?= e($m['nombre']) ?></h1>
 
-        <p class="descripcion-formulario">
-            Modifica la información del negocio y guarda los cambios.
-        </p>
+    <p>
+        Ficha comercial · <?= $m['actividad'] ? 'Activo' : 'Inactivo' ?>
+    </p>
 
-        <?php if ($mensaje !== ""): ?>
-            <p class="mensaje-error">
-                <?php echo htmlspecialchars($mensaje); ?>
-            </p>
+</section>
+
+<!-- Estadísticas del minimarket -->
+
+<div class="ua-stats">
+
+    <?php foreach ([
+        'Productos activos' => $productos['activos'],
+        'Productos totales' => $productos['total'],
+        'Pedidos' => $ventas['pedidos'],
+        'Pedidos abiertos' => $ventas['pendientes'],
+        'Ventas simuladas históricas' => '$' . number_format(
+            (float) $ventas['ventas'], 0, ',', '.'
+        )
+    ] as $k => $v): ?>
+
+        <div>
+            <?= e($k) ?>
+            <strong><?= e($v) ?></strong>
+        </div>
+
+    <?php endforeach; ?>
+
+</div>
+
+<div class="mm-grid">
+
+    <!-- Información comercial -->
+
+    <section class="mm-card">
+
+        <h2>Información comercial</h2>
+
+        <?php if ($m['imagen']): ?>
+
+            <img
+                class="mm-foto"
+                src="../<?= e($m['imagen']) ?>"
+                alt=""
+            >
+
         <?php endif; ?>
 
-        <form method="POST">
-            <label for="nombre">Nombre del minimarket</label>
-            <input
-                type="text"
-                id="nombre"
-                name="nombre"
-                maxlength="255"
-                value="<?php echo htmlspecialchars($minimarket["nombre"]); ?>"
-                required
-            >
+        <dl>
 
-            <label for="direccion">Dirección</label>
-            <input
-                type="text"
-                id="direccion"
-                name="direccion"
-                maxlength="255"
-                value="<?php echo htmlspecialchars($minimarket["direccion"]); ?>"
-                required
-            >
+            <?php foreach ([
+                'Descripción' => $m['descripcion'],
+                'Dirección' => $m['direccion'],
+                'Zona' => $m['zona'],
+                'Teléfono' => $m['telefono'],
+                'Delivery' => $m['delivery_disponible']
+                    ? 'Configurado'
+                    : 'No disponible',
+                'Costo delivery' => '$' . number_format(
+                    (float) $m['costo_delivery'], 0, ',', '.'
+                ),
+                'Radio' => $m['radio_delivery'] . ' km',
+                'Preparación' => $m['tiempo_preparacion'] . ' min',
+                'Mínimo delivery' => '$' . number_format(
+                    (float) $m['monto_minimo_delivery'], 0, ',', '.'
+                )
+            ] as $k => $v): ?>
 
-            <label for="id_zona">Zona o comuna</label>
-            <select id="id_zona" name="id_zona" required>
-                <option value="">Selecciona una zona</option>
+                <dt><?= e($k) ?></dt>
+                <dd><?= e($v ?? 'No registrado') ?></dd>
 
-                <?php while ($zona = $zonas->fetch_assoc()): ?>
-                    <option
-                        value="<?php echo (int)$zona["id"]; ?>"
-                        <?php echo ((int)$zona["id"] === (int)$minimarket["id_zona"]) ? "selected" : ""; ?>
-                    >
-                        <?php echo htmlspecialchars($zona["nombre"]); ?>
-                    </option>
-                <?php endwhile; ?>
-            </select>
+            <?php endforeach; ?>
 
-            <label for="telefono">Teléfono</label>
-            <input
-                type="text"
-                id="telefono"
-                name="telefono"
-                maxlength="15"
-                value="<?php echo htmlspecialchars($minimarket["telefono"] ?? ""); ?>"
-            >
+        </dl>
 
-            <label for="radio_delivery">Radio de delivery (km)</label>
-            <input
-                type="number"
-                id="radio_delivery"
-                name="radio_delivery"
-                min="0"
-                max="999.99"
-                step="0.01"
-                value="<?php echo htmlspecialchars((string)$minimarket["radio_delivery"]); ?>"
-                required
-            >
-
-            <label for="tiempo_preparacion">Tiempo de preparación (minutos)</label>
-            <input
-                type="number"
-                id="tiempo_preparacion"
-                name="tiempo_preparacion"
-                min="0"
-                step="1"
-                value="<?php echo (int)$minimarket["tiempo_preparacion"]; ?>"
-                required
-            >
-
-            <label for="monto_minimo_delivery">Monto mínimo de delivery (CLP)</label>
-            <input
-                type="number"
-                id="monto_minimo_delivery"
-                name="monto_minimo_delivery"
-                min="0"
-                step="1"
-                value="<?php echo (int)$minimarket["monto_minimo_delivery"]; ?>"
-                required
-            >
-
-            <div class="acciones-formulario">
-                <a href="minimarkets_admin.php" class="btn-cancelar">
-                    Cancelar
-                </a>
-
-                <button type="submit" class="btn-guardar">
-                    Guardar cambios
-                </button>
-            </div>
-        </form>
     </section>
-</main>
 
+    <!-- Personal vinculado al minimarket -->
+
+    <section class="mm-card">
+
+        <h2>Personal vinculado</h2>
+
+        <?php foreach ($personal as $u): ?>
+
+            <p>
+                <strong><?= e($u['nombre']) ?></strong>
+                <br>
+
+                <?= e($u['rol'] === 'dueno' ? 'Dueño' : ucfirst($u['rol'])) ?>
+                · <?= $u['activo'] ? 'Activo' : 'Inactivo' ?>
+            </p>
+
+        <?php endforeach; ?>
+
+        <?php if (!$personal): ?>
+
+            <p>Sin personal vinculado.</p>
+
+        <?php endif; ?>
+
+    </section>
+
+</div>
+
+<!-- Administración del estado del minimarket -->
+
+<section class="mm-card">
+
+    <h2>Estado del comercio</h2>
+
+    <p>
+        Desactivar oculta el comercio y bloquea su operación.
+        No elimina su historial.
+        Debe finalizar primero todos los pedidos abiertos.
+    </p>
+
+    <form
+        method="post"
+        action="cambiar_estado_minimarket.php"
+        onsubmit="return confirm('¿Confirmas el cambio de estado del comercio?');"
+    >
+
+        <input
+            type="hidden"
+            name="csrf_token"
+            value="<?= e($_SESSION['csrf_token']) ?>"
+        >
+
+        <input
+            type="hidden"
+            name="id_minimarket"
+            value="<?= $id ?>"
+        >
+
+        <button
+            class="ua-btn"
+            name="accion"
+            value="<?= $m['actividad'] ? 'desactivar' : 'activar' ?>"
+            <?= $m['actividad'] && $ventas['pendientes'] ? 'disabled' : '' ?>
+        >
+            <?= $m['actividad'] ? 'Desactivar' : 'Activar' ?>
+        </button>
+
+    </form>
+
+</section>
+
+</main>
+</div>
 </body>
 </html>

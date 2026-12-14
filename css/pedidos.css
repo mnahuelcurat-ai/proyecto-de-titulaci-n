@@ -1,1 +1,49 @@
-*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#253044;font:16px system-ui,sans-serif}main{max-width:900px;margin:auto;padding:24px}nav{margin-bottom:24px}a{color:#175b91}article,section{background:white;border:1px solid #dce2e8;border-radius:10px;padding:16px;margin:12px 0}h2{font-size:1.15rem;margin-top:0}.resumen{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.resumen strong{font-size:1.6rem}.resumen p{margin:4px 0}button,select{font:inherit;padding:9px 12px;border-radius:6px;border:1px solid #aab5c1}button{background:#175b91;color:white;cursor:pointer;margin-top:12px}button:disabled{opacity:.6}.mensaje{padding:12px;background:#e5eef6;border-radius:6px}[hidden]{display:none!important}@media(max-width:520px){main{padding:14px}.resumen{grid-template-columns:1fr;gap:0}}
+/* Gestión de pedidos: estilos específicos del módulo */
+.ped h1 { margin: 0; font-size: clamp(26px, 4vw, 38px); }
+.ped h2 { margin: 0; font-size: 18px; }
+.ped-muted { color: var(--mk-muted); font-size: 14px; margin: 5px 0; overflow-wrap: anywhere; }
+.ped-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 12px; margin: 24px 0; }
+.ped-card { background: white; border: 1px solid var(--mk-border); padding: 18px; min-width: 0; }
+.ped-stats span { display: block; font-size: 13px; color: var(--mk-muted); }
+.ped-stats strong { display: block; font-size: 28px; }
+.ped-stats a:hover { border-color: var(--mk-orange); }
+.ped-search, .ped-actions, .ped-tabs, .ped-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.ped-search { align-items: end; }
+.ped-search label { flex: 1 1 220px; font-size: 14px; }
+.ped-search input:not([type=hidden]) { display: block; width: 100%; padding: 10px; border: 1px solid #ccc; font: inherit; margin-top: 5px; }
+.ped button, .ped-link { display: inline-block; padding: 10px 14px; border: 1px solid var(--mk-border); border-radius: 0; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.ped button { background: #C2410C; color: white; border-color: #C2410C; }
+.ped button:disabled { opacity: .6; }
+.ped-link:hover { border-color: #EA580C; }
+.ped-tabs { margin: 20px 0; gap: 6px; }
+.ped-tabs a { padding: 8px 12px; background: #f5f5f5; font-size: 13px; }
+.ped-tabs a[aria-current=page] { background: #C2410C; color: white; }
+.ped-order { border: 1px solid var(--mk-border); padding: 16px; margin: 12px 0; overflow-wrap: anywhere; }
+.ped-row { justify-content: space-between; }
+.ped-actions { justify-content: flex-end; margin-top: 14px; }
+.ped-actions form, .ped-actions p { margin: 0; }
+.ped-total { font-size: 22px; }
+.estado-pendiente { color: #A16207; }
+.estado-aceptado, .estado-en_preparacion { color: #2563EB; }
+.estado-listo, .estado-entregado { color: #15803D; }
+.estado-en_reparto { color: #C2410C; }
+.estado-cancelado { color: #DC2626; }
+.ped-message { border-left: 4px solid #EA580C; background: #FFF7ED; padding: 12px; }
+.ped-detail { margin-top: 18px; }
+.ped-progress { display: flex; list-style: none; padding: 0; margin: 24px 0; gap: 6px; }
+.ped-progress li { flex: 1; text-align: center; font-size: 12px; color: #737373; border-top: 3px solid #ddd; padding-top: 10px; }
+.ped-progress span { display: block; margin: 0 auto 6px; width: 28px; line-height: 28px; background: #eee; }
+.ped-progress .complete { border-color: #15803D; color: #15803D; }
+.ped-progress .current { border-color: #EA580C; color: #C2410C; font-weight: 700; }
+.ped-progress .complete span { background: #15803D; color: white; }
+.ped-progress .current span { background: #C2410C; color: white; }
+.ped-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+.ped-info small, .ped-info strong { display: block; overflow-wrap: anywhere; }
+.ped-info small { color: var(--mk-muted); }
+.ped-item { border-bottom: 1px solid var(--mk-border); padding: 12px 0; }
+@media (max-width: 520px) {
+    .ped-card { padding: 12px; }
+    .ped-progress { flex-direction: column; }
+    .ped-progress li { display: flex; align-items: center; gap: 10px; text-align: left; border-top: 0; border-left: 3px solid #ddd; padding: 6px 10px; }
+    .ped-progress span { margin: 0; text-align: center; }
+}
